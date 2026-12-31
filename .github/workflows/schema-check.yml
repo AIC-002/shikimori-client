@@ -1,0 +1,91 @@
+# Еженедельная проверка снимка схемы против живого SDL (§4.9 SPEC); при отличии — issue.
+name: Schema check
+
+on:
+  schedule:
+    # Еженедельно по понедельникам в 04:00 UTC.
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  # Ручной запуск и расписание не идут параллельно: один живой запрос на прогон.
+  group: schema-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: schema:check (ubuntu, node 24)
+    runs-on: ubuntu-latest
+    steps:
+      # ни один шаг не пушит: учётные данные не остаются в .git/config
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # версия pnpm берётся из поля packageManager в package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # build не нужен: скрипты снимка читают коммит-снимок из репозитория, dist не трогают
+      - name: Проверка переменной репозитория до сети
+        env:
+          SHIKIMORI_USER_AGENT: ${{ vars.SHIKIMORI_USER_AGENT }}
+        run: |
+          if [ -z "${SHIKIMORI_USER_AGENT:-}" ]; then
+            echo "::error::vars.SHIKIMORI_USER_AGENT is not set. Add it in Settings -> Secrets and variables -> Actions -> Variables (1-256 printable ASCII)."
+            exit 1
+          fi
+      - name: pnpm schema:check (один живой запрос)
+        id: check
+        env:
+          SHIKIMORI_LIVE: '1'
+          SHIKIMORI_USER_AGENT: ${{ vars.SHIKIMORI_USER_AGENT }}
+        run: |
+          set +e
+          pnpm schema:check
+          code=$?
+          set -e
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -eq 2 ]; then
+            echo "::error::pnpm schema:check failed with exit code 2 (network error or bad response)"
+            exit 1
+          fi
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+            echo "::error::unexpected exit code $code"
+            exit 1
+          fi
+      - name: Issue при отличии снимка от живого SDL
+        if: steps.check.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Schema snapshot differs from live SDL'
+        run: |
+          gh label create schema --color D93F0B --description "Расхождение снимка схемы с живым SDL" --force
+          # поиск только по issue бота: дедупликация по всем авторам позволила бы любому пользователю заблокировать создание своим issue с тем же заголовком; state:open задан в самой строке поиска — сочетание --search с --state в документации gh не описано
+          open_count=$(gh issue list --search "in:title \"$TITLE\" author:app/github-actions label:schema state:open" --state open --json number --jq length)
+          if [ "$open_count" -gt 0 ]; then
+            echo "An open issue with this title already exists; skipping creation."
+          else
+            gh issue create --title "$TITLE" --label schema --body "$(cat <<'EOF'
+          Еженедельный прогон `pnpm schema:check` нашёл расхождение снимка `schema/shikimori.schema.graphql` с живым SDL.
+
+          Прогон: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          Дальнейшие шаги: `pnpm schema:fetch && pnpm codegen`, затем PR с diff SDL и кода.
+          Подробности: [docs/schema-updates.md](https://github.com/${{ github.repository }}/blob/main/docs/schema-updates.md)
+          EOF
+          )"
+          fi
+      - name: Провал прогона при отличии
+        if: steps.check.outputs.code == '1'
+        run: |
+          echo "::error::pnpm schema:check exited with code 1: snapshot differs from live SDL (see issue)"
+          exit 1

@@ -1,0 +1,64 @@
+# ЧЕРНОВИК: не запускать, пока владелец не настроит npm trusted publishing (OIDC)
+# и не снимет "private": true в package.json (D-0002).
+# Версию и CHANGELOG.md поднимает Changesets отдельным шагом разработчика
+# (pnpm changeset -> pnpm version -> коммит) — в этом воркфлоу версии нет.
+# Страж ветки ниже закрывает только случайный запуск не с main; настоящий барьер —
+# настройки владельца: deployment branches у environment release, required reviewers,
+# ветка в trusted publisher на npm.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# два одобренных запуска не публикуют параллельно
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish (ubuntu, node 24)
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      # ни один шаг не пушит: учётные данные не остаются в .git/config
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: 'Страж: запуск с main'
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::release.yml must be dispatched on main (got $GITHUB_REF)"
+            exit 1
+          fi
+      # версия pnpm берётся из поля packageManager в package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          run_install: false
+      # без cache: pnpm — релизная сборка не должна переиспользовать кэши (рекомендация npm для trusted publishing)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: 'Страж: private снят'
+        run: |
+          private=$(node -p "require('./package.json').private === true")
+          if [ "$private" = "true" ]; then
+            echo '::error::package.json has "private": true; publishing is not configured by the owner (see D-0002)'
+            exit 1
+          fi
+      - name: 'Страж: рабочее дерево чистое'
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo '::error::working tree has uncommitted changes; commit them before publishing'
+            git status --porcelain
+            exit 1
+          fi
+      - run: pnpm verify
+      # аутентификация публикации — npm trusted publishing (OIDC), без NODE_AUTH_TOKEN:
+      # настройка провайдера (npm + environment release) на стороне владельца
+      - run: pnpm publish --provenance --access public --no-git-checks
