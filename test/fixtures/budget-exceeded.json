@@ -1,0 +1,10 @@
+{
+  "data": null,
+  "errors": [
+    {
+      "message": "Query result budget exceeded",
+      "locations": [{ "line": 1, "column": 427 }],
+      "path": ["animes", 26, "videos", 2, "kind"]
+    }
+  ]
+}

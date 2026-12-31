@@ -1,0 +1,17 @@
+query AnimeByIds($ids: String!, $limit: PositiveInt = 50) {
+  animes(ids: $ids, limit: $limit) {
+    id
+    name
+    russian
+    kind
+    status
+    score
+    url
+    poster {
+      mainUrl
+    }
+    airedOn {
+      year
+    }
+  }
+}

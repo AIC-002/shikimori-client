@@ -1,0 +1,9 @@
+query CurrentUser {
+  currentUser {
+    id
+    nickname
+    avatarUrl
+    lastOnlineAt
+    url
+  }
+}

@@ -1,0 +1,17 @@
+query MangaByIds($ids: String!, $limit: PositiveInt = 50) {
+  mangas(ids: $ids, limit: $limit) {
+    id
+    name
+    russian
+    kind
+    status
+    score
+    url
+    poster {
+      mainUrl
+    }
+    airedOn {
+      year
+    }
+  }
+}

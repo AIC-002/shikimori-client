@@ -1,0 +1,57 @@
+query AnimesOrderedById(
+  $page: PositiveInt = 1
+  $limit: PositiveInt = 50
+  $order: OrderEnum = id
+  $kind: AnimeKindString
+  $status: AnimeStatusString
+  $season: SeasonString
+  $score: Int
+  $malScore: Int
+  $duration: DurationString
+  $rating: RatingString
+  $origin: OriginString
+  $genre: String
+  $studio: String
+  $franchise: String
+  $censored: Boolean
+  $mylist: MylistString
+  $ids: String
+  $excludeIds: String
+  $search: String
+) {
+  animes(
+    page: $page
+    limit: $limit
+    order: $order
+    kind: $kind
+    status: $status
+    season: $season
+    score: $score
+    malScore: $malScore
+    duration: $duration
+    rating: $rating
+    origin: $origin
+    genre: $genre
+    studio: $studio
+    franchise: $franchise
+    censored: $censored
+    mylist: $mylist
+    ids: $ids
+    excludeIds: $excludeIds
+    search: $search
+  ) {
+    id
+    name
+    russian
+    kind
+    status
+    score
+    url
+    poster {
+      mainUrl
+    }
+    airedOn {
+      year
+    }
+  }
+}

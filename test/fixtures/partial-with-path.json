@@ -1,0 +1,21 @@
+{
+  "data": {
+    "animes": [
+      {
+        "id": "5114",
+        "name": "Fullmetal Alchemist: Brotherhood",
+        "russian": "Стальной алхимик: Братство",
+        "url": "https://shikimori.io/animes/z5114-fullmetal-alchemist-brotherhood",
+        "score": 9.01,
+        "poster": null
+      }
+    ]
+  },
+  "errors": [
+    {
+      "message": "Couldn't load poster",
+      "locations": [{ "line": 1, "column": 35 }],
+      "path": ["animes", 0, "poster"]
+    }
+  ]
+}

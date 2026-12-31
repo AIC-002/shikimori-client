@@ -1,0 +1,86 @@
+query MangaDetails($ids: String!, $limit: PositiveInt = 10) {
+  mangas(ids: $ids, limit: $limit) {
+    id
+    name
+    russian
+    english
+    japanese
+    synonyms
+    kind
+    status
+    isCensored
+    score
+    malScore
+    malId
+    volumes
+    chapters
+    franchise
+    licenseNameRu
+    licensors
+    description
+    descriptionSource
+    url
+    opengraphImageUrl
+    createdAt
+    updatedAt
+    airedOn {
+      date
+      year
+      month
+      day
+    }
+    releasedOn {
+      date
+      year
+      month
+      day
+    }
+    poster {
+      id
+      mainUrl
+      originalUrl
+      miniUrl
+    }
+    genres {
+      id
+      name
+      russian
+      kind
+      entryType
+    }
+    publishers {
+      id
+      name
+    }
+    externalLinks {
+      id
+      kind
+      url
+    }
+    related {
+      id
+      relationKind
+      relationText
+      anime {
+        id
+        name
+        russian
+        kind
+      }
+      manga {
+        id
+        name
+        russian
+        kind
+      }
+    }
+    scoresStats {
+      count
+      score
+    }
+    statusesStats {
+      count
+      status
+    }
+  }
+}

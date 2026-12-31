@@ -1,0 +1,9 @@
+query Genres($entryType: GenreEntryTypeEnum!) {
+  genres(entryType: $entryType) {
+    id
+    name
+    russian
+    kind
+    entryType
+  }
+}

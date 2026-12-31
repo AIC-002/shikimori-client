@@ -1,0 +1,51 @@
+query MangasOrderedById(
+  $page: PositiveInt = 1
+  $limit: PositiveInt = 50
+  $order: OrderEnum = id
+  $kind: MangaKindString
+  $status: MangaStatusString
+  $season: SeasonString
+  $score: Int
+  $malScore: Int
+  $genre: String
+  $publisher: String
+  $franchise: String
+  $censored: Boolean
+  $mylist: MylistString
+  $ids: String
+  $excludeIds: String
+  $search: String
+) {
+  mangas(
+    page: $page
+    limit: $limit
+    order: $order
+    kind: $kind
+    status: $status
+    season: $season
+    score: $score
+    malScore: $malScore
+    genre: $genre
+    publisher: $publisher
+    franchise: $franchise
+    censored: $censored
+    mylist: $mylist
+    ids: $ids
+    excludeIds: $excludeIds
+    search: $search
+  ) {
+    id
+    name
+    russian
+    kind
+    status
+    score
+    url
+    poster {
+      mainUrl
+    }
+    airedOn {
+      year
+    }
+  }
+}

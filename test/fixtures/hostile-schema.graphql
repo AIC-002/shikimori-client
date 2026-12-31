@@ -1,0 +1,29 @@
+"""
+Scalar description: block comment closer */ template ${placeholder} backtick `
+script tag <script> line separators: LS   PS  
+"""
+scalar PositiveInt
+
+enum Kind {
+  """
+  Enum value description: */ ${placeholder} ` <script>
+  """
+  ANIME
+}
+
+"""
+Type description: */ ${placeholder} ` <script>
+LS   PS  
+"""
+type Item {
+  """
+  Field description: */ ${placeholder} ` <script>
+  """
+  name: String
+  kind: Kind
+  id: PositiveInt @deprecated(reason: "reason with */ and ${placeholder} and ` and <script>")
+}
+
+type Query {
+  item(id: PositiveInt): Item
+}

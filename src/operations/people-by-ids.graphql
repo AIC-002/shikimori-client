@@ -1,0 +1,21 @@
+query PeopleByIds($ids: [ID!]!) {
+  people(ids: $ids, limit: 50) {
+    id
+    name
+    russian
+    japanese
+    url
+    website
+    isSeyu
+    isProducer
+    isMangaka
+    poster {
+      mainUrl
+    }
+    birthOn {
+      year
+      month
+      day
+    }
+  }
+}

@@ -1,0 +1,46 @@
+query OwnUserRates(
+  $userId: ID
+  $targetType: UserRateTargetTypeEnum
+  $status: UserRateStatusEnum
+  $order: UserRateOrderInputType = { field: id, order: asc }
+  $page: PositiveInt = 1
+  $limit: PositiveInt = 50
+) {
+  userRates(
+    userId: $userId
+    targetType: $targetType
+    status: $status
+    order: $order
+    page: $page
+    limit: $limit
+  ) {
+    id
+    score
+    status
+    episodes
+    chapters
+    volumes
+    rewatches
+    text
+    createdAt
+    updatedAt
+    anime {
+      id
+      name
+      russian
+      kind
+      poster {
+        mainUrl
+      }
+    }
+    manga {
+      id
+      name
+      russian
+      kind
+      poster {
+        mainUrl
+      }
+    }
+  }
+}

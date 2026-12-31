@@ -1,0 +1,108 @@
+query AnimeDetails($ids: String!, $limit: PositiveInt = 10) {
+  animes(ids: $ids, limit: $limit) {
+    id
+    name
+    russian
+    english
+    japanese
+    synonyms
+    kind
+    status
+    rating
+    isCensored
+    score
+    malScore
+    malId
+    episodes
+    episodesAired
+    duration
+    season
+    origin
+    franchise
+    licenseNameRu
+    licensors
+    description
+    descriptionSource
+    url
+    opengraphImageUrl
+    createdAt
+    updatedAt
+    nextEpisodeAt
+    airedOn {
+      date
+      year
+      month
+      day
+    }
+    releasedOn {
+      date
+      year
+      month
+      day
+    }
+    poster {
+      id
+      mainUrl
+      originalUrl
+      miniUrl
+    }
+    genres {
+      id
+      name
+      russian
+      kind
+      entryType
+    }
+    studios {
+      id
+      name
+      imageUrl
+    }
+    fandubbers
+    fansubbers
+    screenshots {
+      id
+      originalUrl
+      x166Url
+      x332Url
+    }
+    videos {
+      id
+      imageUrl
+      kind
+      name
+      playerUrl
+      url
+    }
+    externalLinks {
+      id
+      kind
+      url
+    }
+    related {
+      id
+      relationKind
+      relationText
+      anime {
+        id
+        name
+        russian
+        kind
+      }
+      manga {
+        id
+        name
+        russian
+        kind
+      }
+    }
+    scoresStats {
+      count
+      score
+    }
+    statusesStats {
+      count
+      status
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "errors": [
+    {
+      "message": "Variable '$n' has invalid value: PositiveInt must be a positive integer",
+      "locations": [{ "line": 1, "column": 9 }]
+    }
+  ]
+}

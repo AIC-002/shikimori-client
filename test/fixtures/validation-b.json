@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "message": "Field 'topics' doesn't exist on type 'Query'",
+      "locations": [{ "line": 1, "column": 3 }],
+      "path": ["query", "topics"],
+      "extensions": { "code": "undefinedField", "typeName": "Query", "fieldName": "topics" }
+    }
+  ]
+}

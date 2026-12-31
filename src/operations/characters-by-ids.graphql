@@ -1,0 +1,15 @@
+query CharactersByIds($ids: String!) {
+  characters(ids: $ids, limit: 50) {
+    id
+    name
+    russian
+    japanese
+    url
+    isAnime
+    isManga
+    isRanobe
+    poster {
+      mainUrl
+    }
+  }
+}

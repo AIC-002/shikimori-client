@@ -1,0 +1,8 @@
+{
+  "errors": [
+    {
+      "message": "PositiveInt must be a positive integer",
+      "locations": [{ "line": 1, "column": 30 }]
+    }
+  ]
+}
