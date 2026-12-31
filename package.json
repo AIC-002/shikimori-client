@@ -1,0 +1,98 @@
+{
+  "name": "shikimori-client",
+  "version": "0.0.1",
+  "description": "GraphQL-клиент для Shikimori: только чтение, ноль runtime-зависимостей, ESM, Node.js >= 24",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "packageManager": "pnpm@12.11.2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AIC-002/shikimori-client.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AIC-002/shikimori-client/security"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./oauth": {
+      "types": "./dist/public/oauth.d.ts",
+      "import": "./dist/public/oauth.js",
+      "default": "./dist/public/oauth.js"
+    },
+    "./operations": {
+      "types": "./dist/public/operations.d.ts",
+      "import": "./dist/public/operations.js",
+      "default": "./dist/public/operations.js"
+    },
+    "./schema": {
+      "types": "./dist/public/schema.d.ts",
+      "import": "./dist/public/schema.js",
+      "default": "./dist/public/schema.js"
+    },
+    "./shikimori.schema.graphql": "./schema/shikimori.schema.graphql",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "schema/shikimori.schema.graphql"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --project tsconfig.json && tsc --project test/types/tsconfig.json",
+    "test": "node --test --test-timeout=20000 \"test/**/*.test.ts\"",
+    "test:coverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\" && node --test --test-timeout=20000 --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && node scripts/check-coverage.mjs coverage/lcov.info",
+    "build": "tsc --project tsconfig.build.json && node scripts/rewrite-dts-imports.mjs",
+    "changeset": "changeset",
+    "version": "changeset version",
+    "release:status": "changeset status",
+    "codegen": "node scripts/codegen.mjs",
+    "codegen:check": "node scripts/codegen.mjs --check",
+    "schema:fetch": "node scripts/fetch-schema.mjs",
+    "schema:check": "node scripts/check-schema.mjs",
+    "pack": "pnpm pack",
+    "pack:check": "publint && attw --pack --profile node16 --ignore-rules=cjs-resolves-to-esm --exclude-entrypoints ./shikimori.schema.graphql && pnpm knip",
+    "pack:smoke": "node scripts/pack-smoke.mjs",
+    "knip": "knip",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build && pnpm codegen:check && pnpm knip && pnpm pack:check",
+    "verify": "pnpm check && pnpm pack:smoke"
+  },
+  "peerDependencies": {
+    "graphql": "^16.0.0 || ^17.0.0"
+  },
+  "peerDependenciesMeta": {
+    "graphql": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@changesets/cli": "^3.2.0",
+    "@eslint/js": "^10.0.1",
+    "@graphql-codegen/cli": "^8.0.1",
+    "@graphql-codegen/client-preset": "^7.0.1",
+    "@graphql-codegen/typescript": "^7.0.3",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-import-x": "^4.20.5",
+    "eslint-plugin-n": "^18.6.0",
+    "graphql": "^17.2.0",
+    "knip": "^6.59.0",
+    "lefthook": "^2.3.3",
+    "prettier": "^3.10.3",
+    "publint": "^0.3.25",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0"
+  }
+}

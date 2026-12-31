@@ -1,0 +1,6 @@
+strictDepBuilds: true
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+allowBuilds:
+  # lefthook: postinstall устанавливает git-хуки (lefthook install) — единственный способ активировать pre-commit/pre-push
+  lefthook@2.3.3: true

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "security:minimumReleaseAgeNpm"],
+  "schedule": ["before 3am on the first day of the month"],
+  "prConcurrentLimit": 5,
+  "automerge": false,
+  "pinDigests": true,
+  "packageRules": [
+    {
+      "description": "Кодогенерация обновляется единым блоком: вывод зависит от согласованных версий CLI и плагинов",
+      "matchPackagePrefixes": ["@graphql-codegen/"],
+      "groupName": "graphql-codegen",
+      "prBodyNotes": [
+        "После обновления обязателен `pnpm codegen` с коммитом вывода `src/generated/**` (проверка — `pnpm codegen:check`)."
+      ]
+    },
+    {
+      "description": "graphql двигается отдельно: peer-диапазон клиента ограничивает мажоры",
+      "matchPackageNames": ["graphql"],
+      "prBodyNotes": [
+        "Peer-зависимость клиента — `^16.0.0 || ^17.0.0`: мажор выше 17 требует изменения peer-диапазона в `package.json`."
+      ]
+    },
+    {
+      "description": "Действия GitHub закреплены по SHA с комментарием версии; Renovate обновляет digest и сам ведёт комментарий",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# Хуки git (§4.9 SPEC): pre-commit — быстрые проверки, pre-push — полный гейт.
+pre-commit:
+  commands:
+    lint:
+      run: pnpm lint
+    typecheck:
+      run: pnpm typecheck
+
+pre-push:
+  commands:
+    verify:
+      run: pnpm verify

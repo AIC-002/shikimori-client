@@ -1,0 +1,8 @@
+dist
+coverage
+node_modules
+pnpm-lock.yaml
+src/generated
+schema
+SPEC.md
+DECISIONS.md
