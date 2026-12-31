@@ -33,9 +33,9 @@ pnpm install
 pnpm verify
 ```
 
-Состав: `lint`, `format:check`, `typecheck`, `test`, `build`, `knip`, `pack:check`,
-`pack:smoke`. Покрытие с порогами (строки >= 90 %, ветви >= 85 %, функции >= 90 %) —
-отдельно: `pnpm test:coverage`.
+Состав: `lint`, `format:check`, `typecheck`, `test`, `build`, `codegen:check`, `knip`,
+`pack:check`, `pack:smoke`. Покрытие с порогами (строки >= 90 %, ветви >= 85 %,
+функции >= 90 %) — отдельно: `pnpm test:coverage`.
 
 ## Git-хуки (lefthook)
 
@@ -52,6 +52,9 @@ Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, … Сообщения
 
 ## Процесс изменения
 
+- Ветка `main` защищена: изменения попадают в неё только через PR с зелёными
+  обязательными проверками, прямой push невозможен; перед слиянием ветка PR должна быть
+  актуальна относительно `main`.
 - Разработка идёт стадиями по SPEC §7. Каждая стадия: зелёные targeted-тесты → полный
   `pnpm verify` → обзор нужного грейда.
 - Новая логика — сразу с тестами; исправление дефекта начинается с падающего теста.
@@ -71,24 +74,32 @@ Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, … Сообщения
 ## Чек-лист PR
 
 PR оформляется по шаблону
-[.github/PULL_REQUEST_TEMPLATE.md](./.github/PULL_REQUEST_TEMPLATE.md) — он же дублирует
-чек-лист ниже. Для изменений снимка схемы в шаблоне есть отдельный блок (см.
+[.github/PULL_REQUEST_TEMPLATE.md](./.github/PULL_REQUEST_TEMPLATE.md) — его чек-лист
+продублирован ниже. Для изменений снимка схемы в шаблоне есть отдельный блок (см.
 [docs/schema-updates.md](./docs/schema-updates.md)).
 
-- [ ] `pnpm verify` зелёный локально.
+- [ ] Targeted-тесты изменённой области зелёные, затем полный `pnpm verify` зелёный
+      локально.
 - [ ] Новая логика покрыта тестами; для исправления дефекта приложен падавший тест.
 - [ ] Тесты не ходят во внешнюю сеть; глобальные мок-часы (`t.mock.timers`) — только в
       тестах без сети, в контрактных — шов `Timers` планировщика (`ManualTimers`) и
       `hold`/`release` дубля (D-0025); ожидания — по фактам (`waitFor` и др.), не по времени.
-- [ ] Отклонения от SPEC описаны в `DECISIONS.md`.
-- [ ] Затронутые документы обновлены (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`).
+- [ ] Новые зависимости названы явно в описании PR (название, обоснование, влияние на
+      дерево зависимостей); `dependencies` остаются пустыми; install-скрипты — только
+      через `allowBuilds`.
+- [ ] После правки снимка схемы или встроенных документов — `pnpm codegen`, обновлённый
+      `src/generated/**` закоммичен в этом PR, `pnpm codegen:check` зелёный.
+- [ ] Отклонения от SPEC описаны в `DECISIONS.md`; `SPEC.md` не правится.
+- [ ] Затронутые документы обновлены (`README.md`, `docs/*.md`, `AGENTS.md`,
+      `CONTRIBUTING.md`).
 - [ ] CI-матрица (ubuntu/windows × Node 24/26) зелёная.
 
 ## Релиз
 
 Версионирование (SemVer, до 1.0 — `0.x`), локальный Changesets-поток: `pnpm changeset` →
-`pnpm version` (поднимает версию, пишет `CHANGELOG.md`) → коммит; публикация — только из
-CI с provenance (workflow Release, `workflow_dispatch`, environment `release`). Чек-лист
+`pnpm version` (поднимает версию, пишет `CHANGELOG.md`) → коммит проходит через PR, как
+любой другой (защита `main` запрещает прямой push); публикация — только из CI с
+provenance (workflow Release, `workflow_dispatch`, environment `release`). Чек-лист
 релиза — [docs/release.md](./docs/release.md).
 
 ## Обновление зависимостей

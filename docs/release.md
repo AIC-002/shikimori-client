@@ -16,13 +16,15 @@
 стражи внутри файла воркфлоу (см. «Стражи воркфлоу и их предел») закрывают случайный
 запуск не с той ветки, но не атакующего с правом Write.
 
-1. **Репозиторий публичный** — предусловие provenance: из приватного репозитория
-   provenance не генерируется.
+1. **Репозиторий публичный** (сделано 2027-01-01) — предусловие provenance: из приватного
+   репозитория provenance не генерируется.
 2. **Environment `release` → «Deployment branches and tags»: только `main`**
-   (Settings → Environments → `release`; job публикации ссылается на этот environment —
-   `environment: release`). Ограничение срабатывает до запуска job и работает независимо
-   от содержимого файла воркфлоу на выбранной ветке — в отличие от стражей внутри файла.
-3. **Environment `release` → Required reviewers** (environment на плане Free настраивается
+   (настроено 2027-01-01; Settings → Environments → `release`; job публикации ссылается
+   на этот environment — `environment: release`). Ограничение срабатывает до запуска job
+   и работает независимо от содержимого файла воркфлоу на выбранной ветке — в отличие от
+   стражей внутри файла.
+3. **Environment `release` → Required reviewers** (настроено 2027-01-01: reviewer —
+   владелец, «Prevent self-review» выключен; environment на плане Free настраивается
    только для публичных репозиториев — шаг 1): job публикации начинается только после
    одобрения. «Prevent self-review» запрещает одобрять запуски тем, кто их запустил; у
    одиночного владельца (сам dispatch и сам единственный required reviewer) такой запуск
@@ -61,8 +63,8 @@
    прямой push в `main` невозможен ни для кого, включая bump версии.
 6. **Снять `private: true`** в `package.json` и закоммитить: релизный воркфлоу падает
    стражем, пока поле стоит (D-0002); до этого момента `pnpm publish` отклоняется pnpm.
-7. **Включить Private vulnerability reporting** (Settings → Code security) — канал
-   приватных отчётов, см. [SECURITY.md](../SECURITY.md).
+7. **Private vulnerability reporting включён** (2027-01-01; Settings → Code security) —
+   канал приватных отчётов, см. [SECURITY.md](../SECURITY.md).
 
 Примечания:
 
