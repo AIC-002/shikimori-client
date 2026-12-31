@@ -93,9 +93,10 @@ CI с provenance (workflow Release, `workflow_dispatch`, environment `release`).
 
 ## Обновление зависимостей
 
-- Рутинные обновления ведёт Renovate (`renovate.json`): расписание — раз в месяц,
-  `pinDigests: true`, `@graphql-codegen/*` — одной группой, `graphql` — отдельно
-  (peer-диапазон `^16 || ^17`); работает после установки GitHub App Renovate владельцем.
+- Рутинные обновления ведёт Renovate (`renovate.json`; GitHub App установлен): расписание
+  — раз в месяц, `pinDigests: true`, `@graphql-codegen/*` — одной группой, `graphql` —
+  отдельно (peer-диапазон `^16 || ^17`); `@types/node` и `typescript` — без мажорных
+  обновлений (правила конфига, причины — в «Ограничениях» ниже).
 - Пресет `security:minimumReleaseAgeNpm` держит npm-обновления major/minor/patch 3 дня
   после публикации. Другие типы обновлений — `lockfileUpdate`, `bump`, `pin`,
   `replacement`, `rollback`, `lockFileMaintenance` — под пресет не подпадают;
