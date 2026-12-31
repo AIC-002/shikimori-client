@@ -1,8 +1,8 @@
 # Политика безопасности
 
 Границы доверия, приём и обработка отчётов об уязвимостях для `shikimori-client` —
-GraphQL-клиента для Shikimori (только чтение). Написан по коду и записям D-0025–D-0031
-[DECISIONS.md](./DECISIONS.md); механика редактирования логов описана также в
+GraphQL-клиента для Shikimori (только чтение). Написан по коду и записям D-0025–D-0033
+и D-0036 ([DECISIONS.md](./DECISIONS.md)); механика редактирования логов описана также в
 [docs/errors.md](./docs/errors.md), транспортные гарантии — в
 [docs/client.md](./docs/client.md) и [docs/oauth.md](./docs/oauth.md).
 
@@ -18,8 +18,8 @@ GraphQL-клиента для Shikimori (только чтение). Напис�
 **Report a vulnerability** (адрес совпадает с `bugs.url` в `package.json`:
 <https://github.com/AIC-002/shikimori-client/security>).
 
-- Канал должен быть включён владельцем заранее: **Settings → Code security** → Private
-  vulnerability reporting — до включения страница не принимает приватные отчёты.
+- Канал включён владельцем (2027-01-01): **Settings → Code security** → Private
+  vulnerability reporting.
 - Публичный issue для уязвимости не заводится; e-mail контакт не публикуется.
 - Подтверждённая уязвимость: исправление в репозитории, при необходимости запись решения
   в `DECISIONS.md`, публикация advisory — после выпуска исправленной версии.
@@ -44,9 +44,12 @@ GraphQL-клиента для Shikimori (только чтение). Напис�
   Unicode `Cc`/`Cf`/`Zl`/`Zp` вырезаются, обрезка — до 512 code points; перед обрезкой
   текст затирается на известные секреты вызова во всех известных формах кодирования
   (D-0026, D-0027).
-- Секреты — токены, `client_secret`, код авторизации, `code_verifier`, `state` — не
-  покидают процесс иначе как в заголовке `Authorization` или в теле запроса токена/отзыва:
-  не в URL, не в логах, не в событиях, не в `Error.message` / `toString()`.
+- Секреты — токены, `client_secret`, код авторизации, `code_verifier` — не покидают
+  процесс иначе как в заголовке `Authorization` или в теле запроса токена/отзыва:
+  не в URL, не в логах, не в событиях, не в `Error.message` / `toString()`. Исключение
+  по протоколу OAuth — авторизационный URL: в его query уходят `client_id`, `state` и
+  `code_challenge` (производное верификатора, не сам верификатор); `state` возвращается
+  в колбэке и сверяется постоянным временем.
 - Один шлюз редактирования — `src/internal/redact.ts` (`redactFields`, `redactHeaders`):
   все поля логов и событий клиента, `ShikimoriAuth` и `ShikimoriOAuth` проходят через
   него; заголовки ответов — только по allowlist.
@@ -63,7 +66,10 @@ GraphQL-клиента для Shikimori (только чтение). Напис�
   `false` без исключения).
 - `http:` вне loopback отклоняется всегда: у OAuth опции `allowInsecureHttp` нет —
   ни для прямого `ShikimoriOAuth`, ни для привязанного `client.oauth` (D-0025);
-  `beginAuthorization` на не-loopback `http:` отклоняется синхронно.
+  `beginAuthorization` на не-loopback `http:` отклоняется синхронно. Это верно только
+  для OAuth: у самого `ShikimoriClient` (GraphQL `baseUrl`) есть явный opt-in
+  `allowInsecureHttp: true` — токен идёт по открытому каналу, предупреждение
+  выводится один раз.
 - `redirect: 'manual'` на каждой HTTP-попытке: заголовок `Authorization` не уходит по
   перенаправлению; непрошедший 3xx — ошибка.
 - Ровно одна HTTP-попытка, без ретраев (AUTH-1).
@@ -134,7 +140,16 @@ SDL — недоверенный вход генератора: описания
   слабым доверием; исключения — `trustPolicyExclude`, `trustPolicyIgnoreAfter`.
 - `pnpm audit --audit-level=critical` блокирует `critical`; уровни ниже — предупреждение
   (текущее состояние: 2 moderate в `minimatch@10.2.6` через `graphql-config` — только
-  dev-инструментарий кодогенерации).
+  dev-инструментарий кодогенерации). Непрерывного оповещения об уязвимостях нет:
+  Dependabot alerts (и dependency graph) не включены — единственный автоматический гейт
+  по адвизориям — `pnpm audit` в CI, только при прогоне.
+- Обновления зависимостей ведёт GitHub App Renovate (`renovate.json`): без automerge —
+  каждый PR проходит те же обязательные проверки CI и сливается владельцем;
+  `pinDigests: true` — закреплённые SHA действий обновляет Renovate (обновления digest
+  идут без задержки); пресет `security:minimumReleaseAgeNpm` держит npm-обновления
+  major/minor/patch не младше 3 дней (прочие типы обновлений ограничивает
+  `minimumReleaseAge` pnpm); мажорные обновления `typescript` и `@types/node`
+  отключены; расписание — ежемесячно.
 
 ### CI
 
@@ -154,7 +169,8 @@ SDL — недоверенный вход генератора: описания
   `schema`), затем падение шага; при ошибке (код 2) и любом ином ненулевом коде — падение
   шага без issue. До задания переменной воркфлоу падает на страже и живых запросов не
   делает.
-- Релизный workflow (`.github/workflows/release.yml`, черновик, только
+- Релизный workflow (`.github/workflows/release.yml`; черновик — файл активен, но до
+  настройки владельца публикацию останавливает страж «`private` снят»; только
   `workflow_dispatch`): права `contents: read` + `id-token: write` — право `id-token`
   есть только у него; job в environment `release`, запуски сериализованы (`concurrency`
   без отмены). Три стража: «запуск с `main`» (`GITHUB_REF` обязан быть `refs/heads/main`),
@@ -165,11 +181,18 @@ SDL — недоверенный вход генератора: описания
   файл с выбранного ref, на чужой ветке файл может быть изменён — стражи в файле
   закрывают случайный запуск не с той ветки, а не атакующего с правом Write; npm при
   trusted publishing ветку не проверяет, так что и привязка publisher её не закрывает.
-  Настоящие барьеры — настройки владельца: «Deployment branches and tags» environment
-  `release` — только `main`, required reviewers (одиночному владельцу — без «Prevent
-  self-review» либо со вторым ревьюером), разрешённая прямая публикация в «Allowed
-  actions» publisher, привязка trusted publisher к имени файла `release.yml` и
-  environment `release`, защита ветки `main` (см. [docs/release.md](./docs/release.md)).
+  Настоящие барьеры — настройки GitHub (выполнены 2027-01-01) и npm (за владельцем до
+  первого релиза — [docs/release.md](./docs/release.md)). GitHub: environment `release` —
+  «Deployment branches and tags» только `main` (job с иным ref отклоняется независимо от
+  содержимого файла на выбранной ветке); required reviewers — 1 (владелец), «Prevent
+  self-review» выключен, администраторы могут обойти правило — одобрение принадлежит
+  тому же аккаунту, что и dispatch, барьер закрывает случайный запуск, но не
+  компрометацию сессии владельца. Защита ветки `main`: PR обязателен, требуемых
+  одобрений 0 (независимое ревью не требуется), пять проверок CI обязательны, ветка
+  актуальна перед слиянием, force-push и удаление запрещены, правила действуют и для
+  администратора — прямой push в `main` невозможен. npm: trusted publisher (имя файла
+  `release.yml`, environment `release`) и разрешённая прямая публикация в «Allowed
+  actions» publisher.
 
 ## Осознанные ограничения
 
