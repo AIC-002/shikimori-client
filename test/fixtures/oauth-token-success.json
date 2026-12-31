@@ -1,0 +1,8 @@
+{
+  "access_token": "test-access-token",
+  "token_type": "Bearer",
+  "expires_in": 86400,
+  "scope": "user_rates comments",
+  "created_at": 1798761600,
+  "refresh_token": "test-refresh-token"
+}
