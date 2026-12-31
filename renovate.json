@@ -22,6 +22,18 @@
       ]
     },
     {
+      "description": "@types/node — мажор минимальной поддерживаемой Node: код не должен использовать API новее Node 24",
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "typescript — без мажорных обновлений: typescript-eslint поддерживает TS >= 4.8.4 < 6.1.0",
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "description": "Действия GitHub закреплены по SHA с комментарием версии; Renovate обновляет digest и сам ведёт комментарий",
       "matchManagers": ["github-actions"],
       "groupName": "github-actions"
