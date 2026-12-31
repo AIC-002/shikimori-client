@@ -6,11 +6,11 @@
 ## Требования
 
 - Node.js >= 24 (поддерживаются 24 LTS и 26 LTS; `engines.node: ">=24.0.0"`).
-- pnpm 12, версия закреплена полем `packageManager` (`pnpm@12.11.2`). Corepack не входит
+- pnpm 12, версия закреплена полем `packageManager` (`pnpm@12.31.0`). Corepack не входит
   в дистрибутив Node >= 25, поэтому ставьте pnpm напрямую:
 
   ```sh
-  npm install -g pnpm@12.11.2
+  npm install -g pnpm@12.31.0
   ```
 
 - Windows и Unix равноправны: переводы строк нормализует `.gitattributes`

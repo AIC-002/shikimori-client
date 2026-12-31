@@ -205,7 +205,7 @@ for await (const page of animesOrderedById(client, { status: 'ongoing' })) {
 Node.js >= 24 и pnpm 12. Corepack не входит в дистрибутив Node >= 25, pnpm ставится напрямую:
 
 ```sh
-npm install -g pnpm@12.11.2
+npm install -g pnpm@12.31.0
 ```
 
 ```sh
