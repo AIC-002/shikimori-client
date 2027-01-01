@@ -3,10 +3,9 @@
 Чек-лист выпуска `shikimori-client` (§4.9 SPEC, D-0039): канал — GitHub Release с тарболлом
 `pnpm pack`; публикация в npm не производится. Написан по `.github/workflows/release.yml`,
 `scripts/release-check.mjs` (скрипт `release:check`), `package.json` (скрипты `changeset`,
-`version`, `release:status`) и `.changeset/config.json`.
+`release:version`, `release:status`) и `.changeset/config.json`.
 
-**Состояние:** воркфлоу готов к запуску (первый прогон — `dry_run=true`); версия `0.0.1`,
-`CHANGELOG.md` появится при первом `pnpm version`.
+**Состояние:** воркфлоу готов к запуску; первый прогон — с `dry_run=true`.
 
 ## Канал релиза
 
@@ -52,7 +51,8 @@ Release с тегом `v<версия>` и ассетами. Цена: паке�
 
 - Значимое изменение — файл changeset в том же PR: `pnpm changeset`, выбрать пакет и тип
   bump, описать изменение по-русски; файл в `.changeset/` коммитится вместе с изменением.
-- Перед релизом разработчик выполняет `pnpm version` (скрипт `changeset version`): он
+- Перед релизом разработчик выполняет `pnpm release:version` (скрипт `changeset version`;
+  имя `version` занято встроенной командой pnpm): он
   потребляет changeset-файлы, поднимает версию в `package.json`, пишет `CHANGELOG.md` и
   удаляет consumed-файлы — результат коммитится (`commit: false` в
   `.changeset/config.json`). Changelog ведётся автоматически из описаний changeset; для
@@ -140,7 +140,7 @@ SHA — политика репозитория `sha_pinning_required` (D-0038).
 
 1. `pnpm changeset` — файл changeset с бампом `minor` (`0.0.1 + minor = 0.1.0`) и
    описанием изменения.
-2. `pnpm version` — создаёт `CHANGELOG.md` (формат Changesets: `## 0.1.0`,
+2. `pnpm release:version` — создаёт `CHANGELOG.md` (формат Changesets: `## 0.1.0`,
    `### Minor Changes`), поднимает версию в `package.json`, удаляет consumed-файлы.
 3. Вручную поднять версию в `src/version.ts` → `'0.1.0'`.
 4. `pnpm release:check` — предпросмотр заметок в stdout; затем PR версии через CI
@@ -209,7 +209,7 @@ rulesets в репозитории нет. «Теги вручную не соз
 - [ ] Файлы changeset покрывают значимые изменения; типы bump верны (minor — смена типов
       от снимка схемы; major — удаление API); для смены типов — раздел «Изменения схемы» в
       описании changeset.
-- [ ] `pnpm version` выполнен; версии в `package.json`, `CHANGELOG.md` и `src/version.ts`
+- [ ] `pnpm release:version` выполнен; версии в `package.json`, `CHANGELOG.md` и `src/version.ts`
       согласованы; результат проведён через PR и слит в `main`.
 - [ ] `pnpm release:check` локально печатает заметки новой версии.
 - [ ] Прогон `dry_run=true` зелёный; публикация — отдельным прогоном `dry_run=false`;

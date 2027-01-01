@@ -1,6 +1,6 @@
 {
   "name": "shikimori-client",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "GraphQL-клиент для Shikimori: только чтение, ноль runtime-зависимостей, ESM, Node.js >= 24",
   "license": "MIT",
   "private": true,
@@ -54,7 +54,7 @@
     "test:coverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\" && node --test --test-timeout=20000 --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && node scripts/check-coverage.mjs coverage/lcov.info",
     "build": "tsc --project tsconfig.build.json && node scripts/rewrite-dts-imports.mjs",
     "changeset": "changeset",
-    "version": "changeset version",
+    "release:version": "changeset version",
     "release:status": "changeset status",
     "release:check": "node scripts/release-check.mjs",
     "codegen": "node scripts/codegen.mjs",

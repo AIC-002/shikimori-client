@@ -9,5 +9,6 @@
   "format": "auto",
   "updateInternalDependencies": "patch",
   "commit": false,
+  "privatePackages": { "version": true, "tag": false },
   "changelog": "@changesets/cli/changelog"
 }
