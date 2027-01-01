@@ -871,6 +871,8 @@ Node), остальное — осознанный остаток.
   уточнены — D-0033.
 - Черновик `release.yml` заменён: релиз — GitHub Release с тарболлом, публикация в npm
   не производится — D-0039.
+- Утверждение «имя `version` перекрывает встроенную команду `pnpm version`» неверно;
+  скрипт переименован в `release:version`, `privatePackages` задан явно — D-0040.
 
 ## D-0033. Стадия 6 — аудит, раунды правок и уточнения к D-0032
 
@@ -1212,3 +1214,24 @@ Node), остальное — осознанный остаток.
   приводит `null`, `false` и пустую строку к `0`; исправлено сравнением имени события),
   раунд 3 — approve. Попутный факт: `pnpm audit --audit-level=critical` работает по
   lockfile без `node_modules` (проба во временной копии: 2 moderate, exit 0).
+
+## D-0040. Changesets: две ошибки настройки, найденные исполнением (2027-01-01)
+
+- **Как найдены.** При подготовке PR версии `0.1.0` — первый реальный запуск потока
+  Changesets; до этого он не исполнялся, D-0032 описывала его по документации.
+- **`pnpm version` — встроенная команда pnpm.** Утверждение D-0032 «имя `version`
+  перекрывает встроенную команду `pnpm version`» неверно: pnpm выполняет встроенную
+  команду раньше одноимённого скрипта — `pnpm version` падает с
+  `ERR_PNPM_INVALID_VERSION_BUMP`, changeset не потребляется. Скрипт переименован в
+  `release:version` (в ряд с `release:status`, `release:check`); `AGENTS.md`,
+  `CONTRIBUTING.md`, `docs/release.md`, `.changeset/README.md` исправлены.
+- **Приватный пакет не версионируется.** `@changesets/config@4.1.0`: `privatePackages`
+  по умолчанию `{ version: false, tag: false }` (`writtenConfig.privatePackages ??
+  false`), а `config.json` ключ не задавал. Для `"private": true` changeset
+  «потреблялся» без эффекта: `changeset version` печатал «All files have been
+  updated», ничего не меняя; `changeset status --verbose` показывал пустой список. В
+  `config.json` задано `"privatePackages": { "version": true, "tag": false }` — теги
+  создаёт релизный воркфлоу, не Changesets.
+- **Результат.** changeset `minor` → `0.1.0`, создан `CHANGELOG.md` (`## 0.1.0`,
+  `### Minor Changes`), `src/version.ts` → `0.1.0`, `pnpm release:check` печатает
+  заметки (exit 0), `version.test.ts` зелёный.
