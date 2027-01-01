@@ -185,3 +185,50 @@ test('release.yml rechecks the tag guards right before gh release create', () =>
     'release-check.mjs must run again before gh release create',
   );
 });
+
+/** Блоки шагов job: элемент списка с отступом 6 («      - »); комментарии между шагами не считаются. */
+function stepBlocks(text: string): string[] {
+  const blocks: string[][] = [];
+  for (const line of text.split('\n')) {
+    if (line.trimStart().startsWith('#')) {
+      continue;
+    }
+    if (/^ {6}-[ \t]/.test(line)) {
+      blocks.push([]);
+    }
+    const current = blocks.at(-1);
+    if (current !== undefined) {
+      current.push(line);
+    }
+  }
+  return blocks.map((block) => block.join('\n'));
+}
+
+// GitHub отклоняет файл целиком: контексты runner, steps, env и job существуют только
+// внутри шагов, в env на уровне job их подставить нельзя
+test('release.yml uses step-only contexts only inside steps', () => {
+  for (const line of release.split('\n')) {
+    const indent = line.length - line.trimStart().length;
+    const trimmed = line.trimStart();
+    // строка-элемент шага («- run: …») — уже внутри шага, комментарий — не выражение
+    const outsideSteps = indent < 8 && !trimmed.startsWith('- ') && !trimmed.startsWith('#');
+    if (outsideSteps) {
+      assert.doesNotMatch(
+        line,
+        /\$\{\{[^}]*\b(?:runner|steps|env|job)\./,
+        `step-only context outside a step: ${line.trim()}`,
+      );
+    }
+  }
+});
+
+test('every step that relies on RELEASE_DIR declares it in its own env', () => {
+  const declaration = 'RELEASE_DIR: ${{ runner.temp }}/release';
+  const steps = stepBlocks(release);
+  assert.ok(steps.length >= 5, `steps parsed: ${steps.length}`);
+  const relying = steps.filter((block) => block.includes('RELEASE_DIR'));
+  assert.ok(relying.length >= 3, `steps using RELEASE_DIR: ${relying.length}`);
+  for (const block of relying) {
+    assert.ok(block.includes(declaration), `step without RELEASE_DIR in env:\n${block}`);
+  }
+});

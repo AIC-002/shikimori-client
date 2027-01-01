@@ -160,7 +160,7 @@ PATH. Отдельно закрыты: версия с build metadata (`0.1.0+bu
 предел экранирования — скрипт передаёт `sanitizeText` 2000 вместо дефолтных 200, длинная
 диагностика `gh` (тест подставляет фальшивую ошибку в 400 символов) не обрезается.
 
-`test/unit/release-workflow.test.ts` (11 тестов) — текстовые стражи YAML; регулярки по
+`test/unit/release-workflow.test.ts` (13 тестов) — текстовые стражи YAML; регулярки по
 тексту, без парсера: prettier нормализует YAML в гейте. Каждый `uses:` во всех трёх
 воркфлоу закреплён полным SHA с комментарием версии; `permissions` в `release.yml` —
 ровно три write-скоупа (`contents`, `id-token`, `attestations`) и только на верхнем
@@ -176,7 +176,9 @@ PATH. Отдельно закрыты: версия с build metadata (`0.1.0+bu
 отмены, `persist-credentials: false`, страж `GITHUB_REF` против `refs/heads/main`,
 `--target "$GITHUB_SHA"`, `actions/attest` по закреплённому SHA); нигде нет
 `pull_request_target`; в `release.yml` нет
-`pnpm publish`/`npm publish`.
+`pnpm publish`/`npm publish`; контексты `runner`, `steps`, `env` и `job` встречаются
+только внутри блоков шагов — в `env` уровня job GitHub их не подставляет и отклоняет
+файл целиком; каждый шаг, использующий `RELEASE_DIR`, объявляет его в своём `env`.
 
 ## Запуск и покрытие
 
