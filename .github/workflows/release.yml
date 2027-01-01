@@ -1,29 +1,36 @@
-# ЧЕРНОВИК: не запускать, пока владелец не настроит npm trusted publishing (OIDC)
-# и не снимет "private": true в package.json (D-0002).
-# Версию и CHANGELOG.md поднимает Changesets отдельным шагом разработчика
-# (pnpm changeset -> pnpm version -> коммит) — в этом воркфлоу версии нет.
-# Страж ветки ниже закрывает только случайный запуск не с main; настоящий барьер —
-# настройки владельца: deployment branches у environment release, required reviewers,
-# ветка в trusted publisher на npm.
+# Релиз: стражи (main, версия, CHANGELOG, тег), verify, pack тарболла с
+# SHA256SUMS, Sigstore-attestation и GitHub Release; публикация в npm не
+# выполняется, пакет остаётся private.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: guards, verify, pack and SHA256SUMS only - no attestation, tag or release'
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  # тег и релиз создаёт gh от имени github.token
+  contents: write
+  # OIDC-подпись Sigstore внутри actions/attest
   id-token: write
+  # загрузка attestation в репозиторий
+  attestations: write
 
-# два одобренных запуска не публикуют параллельно
+# два одобренных запуска не публикуют два релиза параллельно
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: publish (ubuntu, node 24)
+  release:
+    name: release (ubuntu, node 24)
     runs-on: ubuntu-latest
     environment: release
+    env:
+      RELEASE_DIR: ${{ runner.temp }}/release
     steps:
       # ни один шаг не пушит: учётные данные не остаются в .git/config
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -39,26 +46,62 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           run_install: false
-      # без cache: pnpm — релизная сборка не должна переиспользовать кэши (рекомендация npm для trusted publishing)
+      # без cache: релизная сборка не должна переиспользовать кэши
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+      # GH_TOKEN передаётся только шагам с gh: pnpm verify и pack идут без токена в окружении
+      - name: Release guards and notes
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/release-check.mjs
+          --repo "$GITHUB_REPOSITORY"
+          --out "$RELEASE_DIR/RELEASE_NOTES.md"
+          --github-output "$GITHUB_OUTPUT"
+      # audit до install: postinstall-скрипты зависимости не выполняются раньше блокирующего аудита
+      - run: pnpm audit --audit-level=critical
       - run: pnpm install --frozen-lockfile
-      - name: 'Страж: private снят'
-        run: |
-          private=$(node -p "require('./package.json').private === true")
-          if [ "$private" = "true" ]; then
-            echo '::error::package.json has "private": true; publishing is not configured by the owner (see D-0002)'
-            exit 1
-          fi
-      - name: 'Страж: рабочее дерево чистое'
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo '::error::working tree has uncommitted changes; commit them before publishing'
-            git status --porcelain
-            exit 1
-          fi
       - run: pnpm verify
-      # аутентификация публикации — npm trusted publishing (OIDC), без NODE_AUTH_TOKEN:
-      # настройка провайдера (npm + environment release) на стороне владельца
-      - run: pnpm publish --provenance --access public --no-git-checks
+      - name: Tarball and SHA256SUMS
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          pnpm pack --pack-destination "$RELEASE_DIR"
+          cd "$RELEASE_DIR"
+          if [ ! -f "shikimori-client-$VERSION.tgz" ]; then
+            echo "::error::pnpm pack did not produce shikimori-client-$VERSION.tgz"
+            ls -A "$RELEASE_DIR"
+            exit 1
+          fi
+          # в релиз попадают assets только этого шага: лишний .tgz недопустим
+          tgzs=$(find . -maxdepth 1 -name '*.tgz' | wc -l)
+          if [ "$tgzs" -ne 1 ]; then
+            echo "::error::expected exactly one .tgz in $RELEASE_DIR, found $tgzs"
+            exit 1
+          fi
+          sha256sum "shikimori-client-$VERSION.tgz" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Build attestation
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ env.RELEASE_DIR }}/shikimori-client-${{ steps.release.outputs.version }}.tgz
+      # gh создаёт тег при создании релиза: --target привязывает его к коммиту,
+      # с которого запущен прогон, а не к текущему кончику ветки по умолчанию
+      - name: Tag and release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          # повторный страж тега: пока шёл verify, тег могла создать другая сборка
+          node scripts/release-check.mjs --repo "$GITHUB_REPOSITORY" --out "$RELEASE_DIR/RELEASE_NOTES.md"
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --notes-file "$RELEASE_DIR/RELEASE_NOTES.md" \
+            "$RELEASE_DIR/shikimori-client-$VERSION.tgz" \
+            "$RELEASE_DIR/SHA256SUMS"
