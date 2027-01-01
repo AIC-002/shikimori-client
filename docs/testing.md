@@ -4,7 +4,8 @@
 `fetch` и стражи сборки. Написан по коду `test/**`, правилам [AGENTS.md](../AGENTS.md)
 и D-0025 из [DECISIONS.md](../DECISIONS.md); поведение сверено с
 `test/contract/operations.test.ts`, `test/unit/codegen.test.ts` (P5),
-`test/unit/schema-scripts.test.ts`, `scripts/pack-smoke.mjs` (P1/P3) и
+`test/unit/schema-scripts.test.ts`, `scripts/pack-smoke.mjs` (P1/P3),
+`test/unit/release-check.test.ts`, `test/unit/release-workflow.test.ts` и
 `test/helpers/fetch-recorder.mjs`.
 
 ## Слои
@@ -139,6 +140,43 @@ AST typescript (`scripts/dist-specifiers.mjs`): статические импо�
 - в `*.d.ts` не разрешён ни один bare-спецификатор; `<reference lib="…">` разрешён (имена
   стандартной библиотеки TypeScript), остальные директивы — по общему правилу;
 - нарушение называет файл, строку и спецификатор: `P1: bare specifier 'zod' in …`.
+
+## Стражи релиза
+
+`test/unit/release-check.test.ts` (25 тестов) проверяет `scripts/release-check.mjs` без
+сети. `extractReleaseNotes` берёт тело верхнего раздела `CHANGELOG.md` (CRLF, prerelease,
+вложенный заголовок меньшего уровня остаётся в теле; расхождение с версией пакета,
+отсутствие заголовков версий и пустое тело — ошибки стража). `tagExists` ищет точный
+`refs/tags/<тег>` через фальшивый раннер `gh`: refs-префиксы вроде `v0.1.0-rc.1` не
+совпадают с `v0.1.0`, тег кодируется для пути API (`encodeURIComponent`), не нулевой код
+выхода и невалидный JSON — ошибка. CLI-контракт (коды выхода 0 / 1 / 2, `--out`,
+`--github-output`, печать заметок без `--out`) проверяется двумя путями: реальный
+`spawnSync` скрипта во временных каталогах и шов `runCli(argv, deps)` с инъекциями
+`runGh`, `root`, `print`, `printError` — путь «тег уже существует → код 1» идёт через
+шов, потому что на Windows `spawnSync('gh')` без shell не запускает `.cmd`-заглушку из
+PATH. Отдельно закрыты: версия с build metadata (`0.1.0+build.1`) отклоняется стражем
+(Changesets такие версии не выпускает); экранирование диагностики `sanitizeText` —
+перевод строки в невалидной версии не уходит в stderr как workflow-команда `::error::`;
+предел экранирования — скрипт передаёт `sanitizeText` 2000 вместо дефолтных 200, длинная
+диагностика `gh` (тест подставляет фальшивую ошибку в 400 символов) не обрезается.
+
+`test/unit/release-workflow.test.ts` (11 тестов) — текстовые стражи YAML; регулярки по
+тексту, без парсера: prettier нормализует YAML в гейте. Каждый `uses:` во всех трёх
+воркфлоу закреплён полным SHA с комментарием версии; `permissions` в `release.yml` —
+ровно три write-скоупа (`contents`, `id-token`, `attestations`) и только на верхнем
+уровне во всех трёх воркфлоу (ни job-, ни step-уровня); в `ci.yml`/`schema-check.yml`
+релизных write-скоупов нет; `release.yml` триггерится только на `workflow_dispatch`, у
+`dry_run` — `type: boolean` и `default: true`; условие публикации
+`github.event_name == 'workflow_dispatch' && inputs.dry_run == false` обязано стоять в
+шагах «Build attestation» и «Tag and release» (блок шага берётся по имени) и нигде
+больше — ни один другой шаг не упоминает `dry_run` в `if:`, всего таких условий два и
+нет `!inputs.dry_run`; audit-страж: `pnpm audit --audit-level=critical` стоит раньше
+`pnpm install --frozen-lockfile`; перепроверка `release-check.mjs` идёт перед
+`gh release create`; обязательные фрагменты (environment `release`, `concurrency` без
+отмены, `persist-credentials: false`, страж `GITHUB_REF` против `refs/heads/main`,
+`--target "$GITHUB_SHA"`, `actions/attest` по закреплённому SHA); нигде нет
+`pull_request_target`; в `release.yml` нет
+`pnpm publish`/`npm publish`.
 
 ## Запуск и покрытие
 

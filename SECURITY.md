@@ -2,15 +2,16 @@
 
 Границы доверия, приём и обработка отчётов об уязвимостях для `shikimori-client` —
 GraphQL-клиента для Shikimori (только чтение). Написан по коду и записям D-0025–D-0033
-и D-0036 ([DECISIONS.md](./DECISIONS.md)); механика редактирования логов описана также в
-[docs/errors.md](./docs/errors.md), транспортные гарантии — в
+и D-0036–D-0039 ([DECISIONS.md](./DECISIONS.md)); механика редактирования логов описана
+также в [docs/errors.md](./docs/errors.md), транспортные гарантии — в
 [docs/client.md](./docs/client.md) и [docs/oauth.md](./docs/oauth.md).
 
 ## Поддерживаемые версии
 
-Пакет ещё не опубликован (`private: true` в `package.json`, версия `0.0.1`): исправления
-безопасности получает текущая линия `0.x` в репозитории на Node.js 24 и 26. Более ранние
-коммиты не бэкпортируются. Настройка публикации — [docs/release.md](./docs/release.md).
+Пакет не публикуется в npm (`private: true` в `package.json` остаётся постоянно):
+исправления безопасности получает текущая линия `0.x` в репозитории на Node.js 24 и 26.
+Более ранние коммиты не бэкпортируются. Релизы — теги `v<версия>` и GitHub Releases с
+тарболлом и `SHA256SUMS`; чек-лист выпуска — [docs/release.md](./docs/release.md).
 
 ## Как сообщить об уязвимости
 
@@ -173,30 +174,62 @@ SDL — недоверенный вход генератора: описания
   `schema`), затем падение шага; при ошибке (код 2) и любом ином ненулевом коде — падение
   шага без issue. До задания переменной воркфлоу падает на страже и живых запросов не
   делает.
-- Релизный workflow (`.github/workflows/release.yml`; черновик — файл активен, но до
-  настройки владельца публикацию останавливает страж «`private` снят»; только
-  `workflow_dispatch`): права `contents: read` + `id-token: write` — право `id-token`
-  есть только у него; job в environment `release`, запуски сериализованы (`concurrency`
-  без отмены). Три стража: «запуск с `main`» (`GITHUB_REF` обязан быть `refs/heads/main`),
-  «`private` снят», «дерево чистое» (в CI-checkout дерево всегда чисто — защита в
-  глубину); затем `pnpm verify` и публикация
-  `pnpm publish --provenance --access public --no-git-checks` через npm trusted
-  publishing (OIDC), без `NODE_AUTH_TOKEN`. Предел стражей: `workflow_dispatch` выполняет
-  файл с выбранного ref, на чужой ветке файл может быть изменён — стражи в файле
-  закрывают случайный запуск не с той ветки, а не атакующего с правом Write; npm при
-  trusted publishing ветку не проверяет, так что и привязка publisher её не закрывает.
-  Настоящие барьеры — настройки GitHub (выполнены 2027-01-01) и npm (за владельцем до
-  первого релиза — [docs/release.md](./docs/release.md)). GitHub: environment `release` —
-  «Deployment branches and tags» только `main` (job с иным ref отклоняется независимо от
-  содержимого файла на выбранной ветке); required reviewers — 1 (владелец), «Prevent
-  self-review» выключен, обход правил администраторами запрещён; одобрение принадлежит
-  тому же аккаунту, что и dispatch — барьер закрывает случайный запуск, но не
-  компрометацию сессии владельца. Защита ветки `main`: PR обязателен, требуемых
-  одобрений 0 (независимое ревью не требуется), пять проверок CI обязательны, ветка
-  актуальна перед слиянием, force-push и удаление запрещены, правила действуют и для
-  администратора — прямой push в `main` невозможен. npm: trusted publisher (имя файла
-  `release.yml`, environment `release`) и разрешённая прямая публикация в «Allowed
-  actions» publisher.
+- Релизный workflow (`.github/workflows/release.yml`; только `workflow_dispatch` со
+  входом `dry_run` — по умолчанию `true`: стражи, `pnpm verify`, `pnpm pack` и
+  `SHA256SUMS`, без attestation, тега и релиза): права `contents: write` (тег и релиз
+  создаёт `gh`), `id-token: write` + `attestations: write` (Sigstore-attestation
+  тарболла) — этих трёх прав нет больше ни у одного workflow; запуски сериализованы
+  (`concurrency` group `release` без отмены), job выполняется в environment `release`
+  (одобрение владельца; «Deployment branches and tags» — только `main`). Публикации в
+  npm нет: артефакт — тарболл `shikimori-client-<версия>.tgz` и `SHA256SUMS` для
+  потребителя, канал — GitHub Release. Шаги: checkout (`persist-credentials: false`),
+  страж «запуск с `main`» (`GITHUB_REF` обязан быть `refs/heads/main`, до
+  setup-действий), `scripts/release-check.mjs` (стражи и заметки релиза), блокирующий
+  `pnpm audit --audit-level=critical` (critical, раскрытый между слиянием и релизом,
+  роняет релиз; полного `pnpm audit` в релизном пути нет; аудит идёт до install:
+  postinstall `lefthook`, единственный разрешённый build, выполняется уже после
+  блокирующего аудита), затем `pnpm install --frozen-lockfile`, `pnpm verify`, pack с
+  проверкой «ровно один тарболл» и записью `SHA256SUMS`, потом attestation
+  (`actions/attest`) и «Tag and release»: повторный
+  `release-check.mjs --repo …` — если тег появился, пока шёл `verify`, публикация
+  падает до `gh release create` — и
+  `gh release create "v<версия>" --target "$GITHUB_SHA"` с тарболлом и `SHA256SUMS`.
+  Оба шага публикации («Build attestation» и «Tag and release») — под
+  `if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}`:
+  сравнение строк имени события — для любого другого события условие ложно; вход
+  `dry_run` объявлен в этом же файле с `default: true`. Токен: переменная окружения
+  `GH_TOKEN` задана только в двух шагах с `gh` — стражи и «Tag and release»;
+  `actions/checkout` и `actions/attest` получают `github.token` через входы действий
+  (`token` / `github-token`); `pnpm install`, `pnpm verify` и pack идут без токена
+  GitHub API в окружении. Сеть: реестр npm (install, audit), дистрибутив Node
+  (`setup-node`),
+  GitHub (загрузка actions, API — тег и релиз), Sigstore (`fulcio.sigstore.dev`,
+  `rekor.sigstore.dev` — attestation уходит в публичный лог Rekor, секретов в ней
+  нет); обращений к `shikimori.io` нет.
+- Стражи релиза и их пределы. `release-check.mjs`: версия `package.json` — строгий
+  semver без build metadata (версия с `+…` отклоняется) и равна первому заголовку
+  версии в `CHANGELOG.md` (тело раздела непустое); тег `v<версия>` не существует (путь
+  API тега кодируется, `encodeURIComponent`). Тело верхнего раздела `CHANGELOG.md`
+  становится заметками релиза. Вся диагностика скрипта уходит в stderr экранированной
+  (`sanitizeText`): перевод строки в невалидной версии не может выйти как
+  workflow-команда. Повторный выпуск уже выпущенной версии падает на страже тега
+  (fail-closed); attestation идёт до создания релиза — не пройдёт шаг, релиза не
+  будет. Предел стражей: `workflow_dispatch` выполняет файл с выбранного ref, на
+  чужой ветке файл может быть изменён — стражи в файле закрывают случайный запуск не
+  с той ветки, а не атакующего с правом Write; настоящий барьер — environment
+  `release` (required reviewers — 1 (владелец), «Prevent self-review» выключен, обход
+  правил администраторами запрещён; одобрение принадлежит тому же аккаунту, что и
+  dispatch — барьер закрывает случайный запуск, но не компрометацию сессии
+  владельца). Защита ветки `main`: PR обязателен, требуемых одобрений 0 (независимое
+  ревью не требуется), пять проверок CI обязательны, ветка актуальна перед слиянием,
+  force-push и удаление запрещены, правила действуют и для администратора — прямой
+  push в `main` невозможен. Права, триггеры и порядок публикации исполняются в гейте:
+  текстовые стражи `test/unit/release-workflow.test.ts` фиксируют `on:` только с
+  `workflow_dispatch`, `dry_run` с `default: true`, условие публикации ровно на двух
+  шагах — «Build attestation» и «Tag and release» — в форме
+  `github.event_name == 'workflow_dispatch' && inputs.dry_run == false` (без
+  `!inputs.dry_run`), `permissions:` только верхнеуровневым блоком во всех трёх
+  workflow, порядок «audit до install» и перепроверку тега перед `gh release create`.
 
 ## Осознанные ограничения
 
@@ -213,6 +246,31 @@ SDL — недоверенный вход генератора: описания
   (D-0027).
 - `pnpm audit` — гейт только по `critical`; уязвимости уровней ниже остаются
   предупреждением (§4.5 SPEC).
+- Целостность релизного тарболла: `SHA256SUMS` — файл для потребителя; защищает от
+  порчи при передаче, но не от владельца — ассеты релиза заменяемы теми же правами,
+  которыми создаются. `sha256sum -c` внутри воркфлоу проверяет лишь, что файл
+  контрольных сумм соответствует свежесобранному тарболлу, — целостностным контролем
+  это не является. Якорь — Sigstore-attestation: у подменённого файла другой дайджест,
+  `gh attestation verify` падает. Attestation доказывает «собрано этим воркфлоу на
+  этом коммите», а не доброкачественность кода. Потребитель с lockfile дополнительно
+  ловит подмену по `integrity`.
+- Право `contents: write` у релизного job живёт весь прогон: единый job принят
+  осознанно — разнос сборки и публикации потребовал бы `upload-artifact` /
+  `download-artifact` и ухудшил бы точность attestation.
+- Токен в релизном job: переменная окружения `GH_TOKEN` задана только в двух шагах
+  с `gh`, но `actions/checkout` и `actions/attest` получают `github.token` через
+  входы действий (`token` / `github-token`), а при `id-token: write` каждый шаг job
+  имеет в окружении `ACTIONS_ID_TOKEN_REQUEST_URL`/`ACTIONS_ID_TOKEN_REQUEST_TOKEN` и
+  может выпустить OIDC-токен. Последствий сегодня нет: ни один сервис не доверяет
+  OIDC этого репозитория, секретов в репозитории и environment `release` нет.
+- Теги `v*` технически не защищены: защита ветки `main` на теги не распространяется,
+  rulesets на теги нет — правило «теги вручную не создаются» остаётся договорённостью,
+  а не механизмом. В коде окно между проверкой тега и созданием релиза сужено
+  перепроверкой до секунд между запросом `gh api` и публикацией; остаток закрывается
+  ручной сверкой тега с `$GITHUB_SHA` по чек-листу. Усиление — ruleset на теги
+  `v*` с bypass для Actions: решение за владельцем.
+- Во время релизного прогона PR не сливаются: если `main` ушла вперёд с правкой
+  `.github/workflows/`, создание релиза может вернуть 404/403.
 
 ## Правило для контрибьюторов и агентов
 

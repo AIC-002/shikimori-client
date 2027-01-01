@@ -98,11 +98,16 @@ PR оформляется по шаблону
 
 ## Релиз
 
-Версионирование (SemVer, до 1.0 — `0.x`), локальный Changesets-поток: `pnpm changeset` →
-`pnpm version` (поднимает версию, пишет `CHANGELOG.md`) → коммит проходит через PR, как
-любой другой (защита `main` запрещает прямой push); публикация — только из CI с
-provenance (workflow Release, `workflow_dispatch`, environment `release`). Чек-лист
-релиза — [docs/release.md](./docs/release.md).
+Публикация в npm не производится: артефакт релиза — тарболл `pnpm pack`, канал —
+GitHub Release. Версионирование (SemVer, до 1.0 — `0.x`), локальный Changesets-поток:
+`pnpm changeset` → PR; затем `pnpm version` (поднимает версию, пишет `CHANGELOG.md`) и
+правка `src/version.ts` — коммитом в том же PR (защита `main` запрещает прямой push,
+коммит проходит через PR, как любой другой). Выпуск — `workflow_dispatch` воркфлоу
+Release с `main` после одобрения в environment `release`; вход `dry_run` (по умолчанию
+включён) прогоняет стражи, `pnpm verify` и pack без создания тега и релиза. Стражи и
+предпросмотр заметок релиза — локально и офлайн: `pnpm release:check` (проверка тега —
+с `--repo`, она требует `gh`). Чек-лист релиза —
+[docs/release.md](./docs/release.md).
 
 ## Обновление зависимостей
 

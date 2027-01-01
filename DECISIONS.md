@@ -36,6 +36,9 @@
 workflow (§4.9). Потребление — по git или тарболлу. Поля `repository`/`publishConfig`
 добавляются при появлении remote и релиза.
 
+Уточнено — D-0039: публикация в npm не производится вовсе, `private: true` — постоянный
+страж, потребление — тарболл из GitHub Release; `publishConfig` не добавляется.
+
 ## D-0003. `SPEC.md` и `DECISIONS.md` исключены из Prettier
 
 Оба документа ведутся вручную и содержат таблицы/разметку, которую не нужно
@@ -866,6 +869,8 @@ Node), остальное — осознанный остаток.
   ошибка в `.github/workflows/*.yml` роняет `pnpm knip` раньше Prettier.
 - После аудита пункты про Renovate, еженедельный воркфлоу и черновик `release.yml`
   уточнены — D-0033.
+- Черновик `release.yml` заменён: релиз — GitHub Release с тарболлом, публикация в npm
+  не производится — D-0039.
 
 ## D-0033. Стадия 6 — аудит, раунды правок и уточнения к D-0032
 
@@ -952,6 +957,8 @@ Node), остальное — осознанный остаток.
   99.0 %, ветви 96.8 %, функции 96.6 % при порогах 90/85/90. Тестов в стадии 6 не
   добавлялось (418).
 - Остатки (2) про `packageManager` без хэша и (3) про SHA действий уточнены — D-0036.
+- Открытый пункт «Открытое расхождение с §4.9 — первый релиз» закрыт: публикация в npm
+  не производится, пути A и B не понадобились — D-0039.
 
 ## D-0034. Чистка комментариев: код говорит сам за себя (по замечанию владельца)
 
@@ -1102,3 +1109,106 @@ Node), остальное — осознанный остаток.
   года (решение владельца).
 - **Документы.** `SECURITY.md` (CI: политика SHA; барьеры: обход правил запрещён),
   `docs/release.md` (шаг 3), `CONTRIBUTING.md` (правило для шагов `uses:`).
+
+## D-0039. Канал релиза: GitHub Release с тарболлом вместо npm (2027-01-01)
+
+- **Решение владельца.** Публикация в npm не производится — ни из CI, ни вручную.
+  Артефакт релиза — тарболл `pnpm pack` (`shikimori-client-<версия>.tgz`), канал —
+  GitHub Release с тегом `v<версия>` и ассетами (тарболл и `SHA256SUMS`). Принятая цена:
+  пакет не виден в реестре npm и в `npm outdated`; обновление у потребителя — смена URL
+  установки.
+- **Что изменилось в коде.** `.github/workflows/release.yml` переписан: только
+  `workflow_dispatch` с входом `dry_run` (boolean, по умолчанию `true` — стражи,
+  `verify`, pack, `SHA256SUMS`; без attestation, тега и релиза); `permissions` —
+  `contents: write`, `id-token: write`, `attestations: write`; `concurrency` group
+  `release` без отмены; job в environment `release` (одобрение владельца). Шаги: checkout
+  (`persist-credentials: false`) → страж «запуск с `main`» (до setup-действий) →
+  `scripts/release-check.mjs` (`GH_TOKEN` только здесь и в шаге релиза) →
+  `pnpm audit --audit-level=critical` до `pnpm install --frozen-lockfile` (аудит
+  работает по lockfile без `node_modules`, поэтому postinstall-скрипты зависимостей —
+  единственный — `lefthook` — не выполняются раньше блокирующего аудита; advisory,
+  раскрытый после слияния, роняет релиз; полный `pnpm audit` в воркфлоу не входит) →
+  `pnpm verify` → ровно один тарболл, `SHA256SUMS`, `sha256sum -c` → attestation
+  (`actions/attest`) → перепроверка стражей и `gh release create` с тарболлом и
+  `SHA256SUMS`. Условие обоих шагов публикации —
+  `github.event_name == 'workflow_dispatch' && inputs.dry_run == false`: форма
+  `inputs.dry_run == false` тоже fail-open — нестрогое сравнение в выражениях GitHub
+  Actions приводит `null`/`false`/пустую строку к `0`; сравнение имени события строкой
+  ложно для любого другого события, вход объявлен в том же файле с `default: true`.
+  В шаге релиза стражи
+  прогоняются повторно (без `--github-output`): тег, появившийся за время `pnpm verify`,
+  роняет шаг до публикации, окно между проверкой и созданием — секунды. Новый скрипт
+  `scripts/release-check.mjs` (`pnpm release:check`): стражи версии/CHANGELOG/тега и
+  извлечение заметок из верхнего раздела `CHANGELOG.md`; коды выхода 0 — успех,
+  1 — страж, 2 — окружение; без `--repo` — офлайн-предпросмотр заметок. Релизная версия —
+  строгий semver без build metadata (`+…` отклоняется: Changesets такие версии не
+  выпускает, а «+» в пути `git/matching-refs` не кодируется; путь тега кодируется
+  `encodeURIComponent`). Вся диагностика в stderr проходит через `sanitizeText`
+  (управляющие и форматные символы → `\u{XX}`) с пределом 2000 — у `sanitizeText` теперь
+  необязательный параметр предела (по умолчанию 200, прежнее поведение живых скриптов
+  снимка), длинная ошибка `gh` не обрезается; перевод строки в невалидной версии не
+  уходит как workflow-команда; тело заметок не экранируется — это контент релиза. CLI —
+  шов `runCli(argv, deps)`: инъекции `runGh`, `root`, `print`, `printError`, возврат
+  кода выхода; при прямом запуске его вызывает тонкий входной блок. Тесты:
+  `test/unit/release-check.test.ts` (25 — извлечение заметок, `tagExists` с фальшивым
+  раннером `gh`, CLI во временных каталогах и через шов `runCli`, отказ `+build`,
+  экранирование и предел диагностики) и `test/unit/release-workflow.test.ts`
+  (11 текстовых стражей YAML: `uses:` только полный SHA с комментарием версии; ровно три
+  write-скоупа в `release.yml` и `permissions` только на верхнем уровне во всех
+  воркфлоу; в `ci.yml`/`schema-check.yml` write-скоупов нет; `on:` только
+  `workflow_dispatch`, `dry_run` — boolean с `default: true`; условие публикации
+  `github.event_name == 'workflow_dispatch' && inputs.dry_run == false` — по имени шага
+  в «Build attestation» и «Tag and release» и нигде больше, без `!inputs.dry_run`;
+  audit раньше install; перепроверка `release-check.mjs` перед `gh release create`;
+  обязательные фрагменты `release.yml`; нигде нет `pull_request_target`; в
+  `release.yml` нет `pnpm publish`/`npm publish`).
+- **Закрывает открытый пункт D-0033** («Открытое расхождение с §4.9 — первый релиз»):
+  пути A и B не понадобились — расхождение исчезло вместе с публикацией в npm как
+  таковой; первый релиз идёт обычным путём через воркфлоу.
+- **Уточнение к D-0002.** `private: true` — постоянный страж от случайной
+  `npm publish` (не «до первого релиза»); потребление — тарболл из GitHub Release.
+- **Уточнения к D-0032/D-0033.** Черновик `release.yml` под npm заменён: стражи
+  «`private` снят» и «дерево чистое» сняты, вместо них — страж тега; `pnpm publish
+  --provenance` заменён attestation `actions/attest`; `id-token: write` остался — теперь
+  для OIDC-подписи Sigstore; запуск без `cache: pnpm` сохранён; остаток (1) D-0033 про
+  единый job принят заново — весь `pnpm verify` по-прежнему идёт в одном job с
+  write-правами.
+- **Решения.** `dry_run` по умолчанию `true` — публикация отдельным осознанным вторым
+  прогоном. `actions/attest` напрямую (upstream рекомендует для новых реализаций;
+  `actions/attest-build-provenance` с v4 — обёртка над ним). Заметки — раздел
+  `CHANGELOG.md`, не `--generate-notes`: changelog уже ведётся Changesets. Тег — через
+  `gh release create --target "$GITHUB_SHA"`: без `--target` GitHub взял бы голову
+  `main` на момент вызова; `git push` тега требует учётных данных в `.git/config`,
+  которых при `persist-credentials: false` нет.
+- **Границы.** Поведение `gh release create` с ассетами (черновик → загрузка ассетов →
+  публикация; удаление черновика при сбое загрузки) — по исходнику gh v2.108.0, не
+  исполнением. Теги `v*` технически не защищены: защита ветки `main` на теги не
+  распространяется, rulesets в репозитории нет; «теги вручную не создаются» —
+  договорённость, меры в коде — страж тега и перепроверка перед `gh release create`;
+  опционально владелец может завести ruleset на теги `v*` с bypass для Actions. Не
+  проверено исполнением: сам `gh release create` на раннере; работа attestation в job с
+  environment и реакция политики SHA на это действие; установка по URL ассета; повторное
+  одобрение environment при re-run.
+- **SPEC.** 0.3.10 — §4.9 «Релиз» и «Целостность», итог в Q2.
+- **Контроль.** Два раунда правок. implementer: `pnpm verify` exit 0 — 455/455 (до
+  стадии 419; добавлено 36 тестов: 25 + 11), lint/typecheck/knip чистые, `bash -n`
+  всех блоков `run:`. docs-writer — двумя параллельными запусками (README, SECURITY,
+  CONTRIBUTING, AGENTS | release.md, testing.md, эта запись, README changesets), затем
+  повторный проход после каждого раунда. verifier: `pnpm verify` exit 0 на Node 24.21.0
+  и 26.15.1 (455/455 на обеих), Prettier по всему репозиторию, проверщик SPEC без
+  ошибок; поведенческие прогоны на заглушке `gh.exe` (на Windows `spawnSync('gh')` без
+  shell не исполняет `.cmd`): страж тега — коды 0/1/2 по сценариям; шаг «Tag and
+  release» — argv `gh release create` побайтово совпал с ожидаемым (`--target
+  "$GITHUB_SHA"`, `--notes-file`, два ассета, без `--generate-notes`/`--draft`), при
+  существующем теге — код 1 и пустой рекордер; шаг тарболла падает при двух `.tgz`;
+  версия с `\n::error::` экранируется; ошибка `gh` в 400 символов не обрезается.
+  reviewer (полный) — approve с одним should-fix (тест fail-closed «тег существует»
+  через CLI) и тремя nit. security-auditor — 0 critical / 0 high / 0 medium / 4 low /
+  6 info (L1 fail-open `!inputs.dry_run`; L2 нет аудита в релизном пути; L3 теги не
+  защищены; L4 неточная формулировка про токен; I1 экранирование stderr; I2 `+build`;
+  I3 «самопроверка»; I4 сетевые направления; I5 страж `permissions` с отступом) — все
+  закрыты, повторный аудит после раунда 2 — 0/0/0/0/0. reviewer-lite: раунд 2 —
+  request changes (N1: `inputs.dry_run == false` тоже fail-open — движок выражений
+  приводит `null`, `false` и пустую строку к `0`; исправлено сравнением имени события),
+  раунд 3 — approve. Попутный факт: `pnpm audit --audit-level=critical` работает по
+  lockfile без `node_modules` (проба во временной копии: 2 moderate, exit 0).
