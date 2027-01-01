@@ -1225,6 +1225,18 @@ Node), остальное — осознанный остаток.
   не проверил, и ни один из трёх обзоров не сверил правило доступности контекстов.
   Теперь после push ветки с правкой воркфлоу проверять `gh run list --workflow=release.yml`
   (`docs/release.md`, «Границы стражей»).
+- **Первый релиз `0.1.0` (2027-01-01).** После хотфикса PR #11 (`dc2a902`). Сухой прогон
+  53145008397 — success, «Build attestation» и «Tag and release» skipped (2 мин 26 с).
+  Настоящий 53145383973 — success по всем шагам; релиз `v0.1.0` опубликован в 13:33:07 UTC
+  с ассетами `shikimori-client-0.1.0.tgz` (182 838 байт) и `SHA256SUMS`, тег `v0.1.0` →
+  `dc2a902`. Проверки потребителем: `sha256sum -c` — OK; `gh attestation verify …
+  --source-ref refs/heads/main` — exit 0 (одна attestation, дайджест `4f065381…`);
+  установка по URL в чистый проект (`npm install <url>`) — `version === '0.1.0'`,
+  `ShikimoriClient` и `defineDocument` импортируются, lockfile потребителя записал URL
+  с integrity. Из непроверенного в «Границах» закрыто исполнением: `gh release create`
+  на раннере, работа attestation в job с environment, реакция политики SHA на
+  `actions/attest`, установка по URL ассета. Осталось непроверенным: повторное
+  одобрение environment при re-run.
 
 ## D-0040. Changesets: две ошибки настройки, найденные исполнением (2027-01-01)
 
