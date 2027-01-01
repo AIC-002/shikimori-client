@@ -140,9 +140,12 @@ SDL — недоверенный вход генератора: описания
   слабым доверием; исключения — `trustPolicyExclude`, `trustPolicyIgnoreAfter`.
 - `pnpm audit --audit-level=critical` блокирует `critical`; уровни ниже — предупреждение
   (текущее состояние: 2 moderate в `minimatch@10.2.6` через `graphql-config` — только
-  dev-инструментарий кодогенерации). Непрерывного оповещения об уязвимостях нет:
-  Dependabot alerts (и dependency graph) не включены — единственный автоматический гейт
-  по адвизориям — `pnpm audit` в CI, только при прогоне.
+  dev-инструментарий кодогенерации; те же два — в Dependabot alerts). Непрерывное
+  оповещение — Dependabot alerts (dependency graph; включены 2027-01-01): оповещения
+  об уязвимостях зависимостей приходят на GitHub, обновления по ним ведёт Renovate.
+  Автоматические PR безопасности (Dependabot security updates) не включены — второй
+  канал обновлений дублировал бы Renovate. Гейт, блокирующий CI, — только `pnpm audit`
+  по `critical`.
 - Обновления зависимостей ведёт GitHub App Renovate (`renovate.json`): без automerge —
   каждый PR проходит те же обязательные проверки CI и сливается владельцем;
   `pinDigests: true` — закреплённые SHA действий обновляет Renovate (обновления digest
