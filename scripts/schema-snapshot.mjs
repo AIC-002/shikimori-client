@@ -41,10 +41,11 @@ const FORMAT_SYMBOL = /[\p{Cf}\p{Zl}\p{Zp}]/u;
  * текстовую форму, строка обрезается по code points — ни одна управляющая
  * последовательность терминала не доходит до stdout.
  * @param {string} text
+ * @param {number} [limit] предел в code points
  * @returns {string}
  */
-export function sanitizeText(text) {
-  const truncated = [...text].slice(0, MAX_DIAGNOSTIC_CODEPOINTS);
+export function sanitizeText(text, limit = MAX_DIAGNOSTIC_CODEPOINTS) {
+  const truncated = [...text].slice(0, limit);
   let result = '';
   for (const ch of truncated) {
     const code = ch.codePointAt(0) ?? 0;

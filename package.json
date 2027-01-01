@@ -56,6 +56,7 @@
     "changeset": "changeset",
     "version": "changeset version",
     "release:status": "changeset status",
+    "release:check": "node scripts/release-check.mjs",
     "codegen": "node scripts/codegen.mjs",
     "codegen:check": "node scripts/codegen.mjs --check",
     "schema:fetch": "node scripts/fetch-schema.mjs",
