@@ -31,24 +31,41 @@ Shikimori ограничивает частоту по IP — до 5 запро�
 
 ## Установка
 
-Пакет ещё не опубликован в npm (`private: true`) — из реестра его поставить нельзя.
-Рабочий путь: собрать тарболл и установить из него.
+В npm пакет не публикуется и опубликован не будет: `private: true` в `package.json`
+остаётся постоянно как страж от случайного `npm publish`. Артефакт релиза — тарболл
+`shikimori-client-<версия>.tgz`, канал дистрибуции — GitHub Release. Установка по URL
+ассета релиза:
+
+```sh
+npm install https://github.com/AIC-002/shikimori-client/releases/download/v<версия>/shikimori-client-<версия>.tgz
+# или pnpm add https://github.com/AIC-002/shikimori-client/releases/download/v<версия>/shikimori-client-<версия>.tgz
+```
+
+Адреса конкретных версий — на странице
+[Releases](https://github.com/AIC-002/shikimori-client/releases). Обновление — замена
+URL на новую версию: диапазонов semver и `npm outdated` при такой установке нет.
+
+Перед установкой целостность тарболла можно сверить: скачайте ассеты релиза (тарболл и
+`SHA256SUMS`) и проверьте их.
+
+```sh
+sha256sum -c SHA256SUMS
+gh attestation verify shikimori-client-<версия>.tgz -R AIC-002/shikimori-client
+```
+
+Из git подключать пакет нельзя: скрипта `prepare` в `package.json` нет, `dist/` при
+установке из git не соберётся и пакет не заработает. Для разработки пакет собирается
+из клона — тарболл ставится так же, по пути файла:
 
 ```sh
 # в клоне этого репозитория
 pnpm install
 pnpm build
-pnpm pack # в корне появится shikimori-client-0.0.1.tgz
-```
+pnpm pack # в корне появится shikimori-client-<версия>.tgz
 
-```sh
 # в вашем проекте
-npm install ./shikimori-client-0.0.1.tgz
-# или pnpm add ./shikimori-client-0.0.1.tgz
+npm install ./shikimori-client-<версия>.tgz
 ```
-
-Из git подключать пакет не нужно: скрипта `prepare` в `package.json` нет, `dist/` при
-установке из git не соберётся и пакет не заработает.
 
 Требования: Node.js >= 24. Пакет ESM-only; из CommonJS-проекта подключается через `require()`
 — Node 24 умеет загружать ESM-модули так. Пакет `graphql` (`^16 || ^17`) — опциональный
@@ -198,7 +215,8 @@ for await (const page of animesOrderedById(client, { status: 'ongoing' })) {
 - [docs/errors.md](./docs/errors.md) — иерархия ошибок и наблюдаемость;
 - [docs/rate-limiting.md](./docs/rate-limiting.md) — планировщик лимитов;
 - [docs/testing.md](./docs/testing.md) — как устроены тесты репозитория;
-- [docs/release.md](./docs/release.md) — процесс первого релиза.
+- [docs/release.md](./docs/release.md) — релиз: как версия готовится и выпускается
+  (GitHub Release с тарболлом вместо npm).
 
 ## Разработка
 
@@ -220,9 +238,10 @@ pnpm verify  # lint, format, typecheck, test, build, codegen:check, knip, pack:c
 
 ## Статус
 
-Пакет не опубликован, первый релиз готовится: публикация ещё не настроена, шаги на стороне
-владельца описаны в [docs/release.md](./docs/release.md). До релиза пакет ставится только
-из тарболла (см. «Установка»).
+Пакет не публикуется в npm. Первый релиз (`0.1.0`) готовится: релизы выходят как
+GitHub Release с тарболлом и `SHA256SUMS`, чек-лист выпуска —
+[docs/release.md](./docs/release.md). Пока релизов нет, пакет ставится из тарболла
+(см. «Установка»).
 
 Работает: анонимный и авторизованный GraphQL-клиент, планировщик лимитов, встроенные
 операции, кодогенерация по снимку схемы. Снимок схемы еженедельно сверяется с живым API

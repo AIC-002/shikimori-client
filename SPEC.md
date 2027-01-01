@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Версия документа | 0.3.9 — одобрена владельцем, дополнена по итогам обзоров |
+| Версия документа | 0.3.10 — одобрена владельцем, дополнена по итогам обзоров |
 | Дата | 2026-12-30 |
 | Статус | Одобрена 2026-12-30. Реализация начинается после независимого обзора; изменения — через журнал (приложение D) |
 | Пакет | `shikimori-client` (имя свободно в npm на 2026-12-30) |
@@ -468,14 +468,15 @@ export default config;
 
 | Правило | Значение |
 |---|---|
-| Скрипты `package.json` | `lint`, `format:check`, `typecheck`, `test`, `test:coverage`, `codegen`, `codegen:check`, `schema:fetch`, `schema:check`, `build`, `pack:check`, `knip`, `check` (всё локально перед push), `verify` (полный гейт) |
+| Скрипты `package.json` | `lint`, `format:check`, `typecheck`, `test`, `test:coverage`, `codegen`, `codegen:check`, `schema:fetch`, `schema:check`, `build`, `pack:check`, `knip`, `release:check` (стражи релиза и заметки), `check` (всё локально перед push), `verify` (полный гейт) |
 | Хуки (lefthook) | `pre-commit`: `lint`, `typecheck`; `pre-push`: `verify`. Обход `--no-verify` запрещён договорённостью |
 | CI | Матрица `os: [ubuntu-latest, windows-latest] × node: [24, 26]`: `pnpm install --frozen-lockfile` → `audit` (блокирует `critical`, остальное — предупреждение) → `lint` → `format:check` → `typecheck` → `test` → `test:coverage` → `build` → `codegen:check` → `knip` → `pack:check`. Отдельно (ubuntu): `pack-smoke` — тарболл ставится во временные ESM- и CJS-проекты, запрос обслуживается локальным дублём |
 | Расписание | Еженедельно `schema:check` (живой SDL против снимка); при отличии — issue/PR |
 | Коммиты | Conventional Commits (`feat:`, `fix:`, `docs:`, …) |
 | Версионирование | SemVer. Обновление снимка схемы, меняющее типы результата, — **minor** с разделом «Изменения схемы» в changelog; удаление API библиотеки — **major**. До 1.0 — `0.x` |
 | Changelog | Changesets; `CHANGELOG.md` ведётся автоматически |
-| Публикация | Из CI с provenance (OIDC trusted publishing); `npm publish` с руки запрещён; 2FA обязательна |
+| Релиз | Публикация в npm не производится; `"private": true` остаётся стражем от случайной `npm publish`. Релиз — GitHub Release с тегом `v<версия>`, создаётся только воркфлоу `.github/workflows/release.yml` (`workflow_dispatch` с `main`, environment `release` с обязательным одобрением): стражи (запуск с `main`; тег версии ещё не существует; версия `package.json` совпадает с разделом `CHANGELOG.md`) → `pnpm verify` → `pnpm pack` → `SHA256SUMS` → attestation сборки (`actions/attest`, проверка — `gh attestation verify`) → тег и релиз с ассетами `shikimori-client-<версия>.tgz` и `SHA256SUMS`; заметки — раздел версии из `CHANGELOG.md`. `npm publish` (вручную и из CI), ручные теги `v*` и релизы, замена ассетов запрещены |
+| Целостность | `SHA256SUMS` и attestation; замена ассета обнаруживается тем, что подменённый файл не проходит `gh attestation verify` |
 | Документация | `README.md` (быстрый старт, OAuth, лимиты, ошибки, кодогенерация потребителя), `docs/` (errors, oauth, rate-limiting, codegen, schema-updates, testing), `SECURITY.md`, `CONTRIBUTING.md`, `AGENTS.md` (правила этого раздела — для людей и агентов), `DECISIONS.md` (записи об отклонениях от правил) |
 
 ### 4.10 Безопасность
@@ -1383,7 +1384,7 @@ export type ShikimoriEvent =
 | # | Вопрос | Решение |
 |---|---|---|
 | Q1 | **Запись списков.** В GraphQL нет мутаций; запись `user_rates` есть только в REST `/api/v2/user_rates`. Оставить библиотеку строго читающей или добавить тонкий REST-адаптер? | **Строго GraphQL, только чтение.** Потребитель держит запись REST-вызовом сам. REST-адаптер — возможная отдельная стадия после 6, не входит в план |
-| Q2 | **Имя и область публикации.** `shikimori-client` (свободно) или scoped-пакет (`@anime-media-center/shikimori-client`, свободен)? Публиковать в npm или ставить по git? | Имя **`shikimori-client`**. Пакет остаётся `"private": true`, пока владелец явно не выполнит первый релиз; публикация в npm — действие владельца через релизный workflow (§4.9). До этого — потребление по git или тарболлу |
+| Q2 | **Имя и область публикации.** `shikimori-client` (свободно) или scoped-пакет (`@anime-media-center/shikimori-client`, свободен)? Публиковать в npm или ставить по git? | Имя **`shikimori-client`**. Пакет остаётся `"private": true`, пока владелец явно не выполнит первый релиз; публикация в npm — действие владельца через релизный workflow (§4.9). До этого — потребление по git или тарболлу. **Итог (2027-01-01, D-0039):** публикация в npm не производится; релиз — GitHub Release с тарболлом `pnpm pack`; потребление — по URL ассета |
 | Q3 | **Лицензия, URL репозитория, канал отчёта об уязвимостях.** | **MIT**. Поле `repository` добавляется, когда у репозитория появится remote. Канал отчёта — private vulnerability reporting на хостинге репозитория; e-mail контакта не публикуется, пока владелец его не укажет |
 | Q4 | **Пейсинг по умолчанию** — оставить 1 rps (как у потребителя) или быстрее «из коробки»? | 1 rps |
 | Q5 | **Набор встроенных операций** (§5.11) достаточен? Нужны ли конкурсы? | Как в таблице; конкурсы — свои документы потребителя |
@@ -1503,4 +1504,5 @@ POST /oauth/revoke → 200 {}
 | 0.3.7 | 2026-12-31 | Итоги живой проверки L1–L5 (§3.5, §3.9, §5): легаси-алиас `/api/graphql` — то же правило глубины и тот же подсчёт, «тяжёлые» детали × 10 проходят; допущения A1 и A2 закрыты (A2 — по глубине и × 10, ошибка бюджета на алиасе не пробовалась); новая пометка `[проба 2026-12-31]` |
 | 0.3.8 | 2026-12-31 | Итоги живой проверки OAuth (L4, §3.8, §3.9, §5, Q8): обмен кода с PKCE, refresh с ротацией и revoke прошли; OOB сервером отклонён (`400 invalid_request`) — допущение A3 закрыто отрицательно; у приложения владельца зарегистрирована только custom scheme; форма ответа `/oauth/token` зафиксирована |
 | 0.3.9 | 2027-01-01 | §4.5: закреплённая версия pnpm — `12.31.0` (обновление по предложению Renovate после установки GitHub App; README и `CONTRIBUTING.md` синхронизированы) |
+| 0.3.10 | 2027-01-01 | §4.9: релиз — GitHub Release с ассетом-тарболлом вместо публикации в npm (D-0039): запрет `npm publish`, тег и релиз только через воркфлоу `release.yml` с одобрением environment `release`, attestation сборки; скрипт `release:check`; Q2 дополнен итогом |
 

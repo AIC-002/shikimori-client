@@ -6,28 +6,29 @@ Shikimori на Node.js: только чтение, ноль runtime-зависи
 
 ## Команды
 
-| Команда               | Что делает                                                                                                                                                        |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`        | Установка зависимостей; lockfile обязателен                                                                                                                       |
-| `pnpm lint`           | ESLint по всему репозиторию (flat config)                                                                                                                         |
-| `pnpm format`         | Prettier: перезаписать файлы                                                                                                                                      |
-| `pnpm format:check`   | Prettier: только проверка, без записи                                                                                                                             |
-| `pnpm typecheck`      | `tsc` без emit, два проекта: базовый (`src/**`, `test/**`, `scripts/**`, `eslint.config.js`) и `test/types/tsconfig.json` (типовые тесты `test/types/*.types.ts`) |
-| `pnpm test`           | Тесты через встроенный раннер: `node --test "test/**/*.test.ts"` — выполняются только `*.test.ts`                                                                 |
-| `pnpm test:coverage`  | Тесты с покрытием (`test/**/*.test.ts`); lcov в `coverage/`, пороги проверяет `scripts/check-coverage.mjs`                                                        |
-| `pnpm build`          | Сборка `tsc` → `dist/` (ESM `.js` + `.d.ts` + карты) и переписывание импортов в `.d.ts` на `.js`                                                                  |
-| `pnpm codegen`        | Кодогенерация `src/generated/**` из снимка схемы и документов; пишет только изменившиеся файлы, лишнее внутри каталога удаляет                                    |
-| `pnpm codegen:check`  | Повторная генерация в память и побайтовое сравнение с `src/generated/**` (коды 0/1/2; списки `missing:`/`stale:`/`modified:`)                                     |
-| `pnpm schema:fetch`   | Обновление снимка SDL живым GET; требует `SHIKIMORI_LIVE=1` и `SHIKIMORI_USER_AGENT` — только вручную                                                             |
-| `pnpm schema:check`   | Снимок против живого SDL (тот же env) или офлайн: `node scripts/check-schema.mjs --file <путь>`                                                                   |
-| `pnpm knip`           | Мёртвый код, неиспользуемые экспорты и зависимости                                                                                                                |
-| `pnpm pack:check`     | `publint` + `attw` (профиль node16; `--ignore-rules=cjs-resolves-to-esm`, `--exclude-entrypoints ./shikimori.schema.graphql`) + `pnpm knip`                       |
-| `pnpm pack:smoke`     | Сборка и `pnpm pack`, тарболл ставится во временные ESM- и CJS-проекты и запускается                                                                              |
-| `pnpm changeset`      | Черновик релиза: файл changeset (SemVer-бамп + запись для `CHANGELOG.md`), коммитится вместе с кодом                                                              |
-| `pnpm version`        | Changesets: потребить changeset-файлы — поднять версию, написать `CHANGELOG.md`; результат закоммитить                                                            |
-| `pnpm release:status` | Changesets: что ждёт релиза (кандидаты на бамп)                                                                                                                   |
-| `pnpm check`          | `lint` + `format:check` + `typecheck` + `test` + `build` + `codegen:check` + `knip` + `pack:check`                                                                |
-| `pnpm verify`         | `check` (включая `codegen:check`) + `pack:smoke` — полный гейт перед отчётом                                                                                      |
+| Команда               | Что делает                                                                                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`        | Установка зависимостей; lockfile обязателен                                                                                                                                                               |
+| `pnpm lint`           | ESLint по всему репозиторию (flat config)                                                                                                                                                                 |
+| `pnpm format`         | Prettier: перезаписать файлы                                                                                                                                                                              |
+| `pnpm format:check`   | Prettier: только проверка, без записи                                                                                                                                                                     |
+| `pnpm typecheck`      | `tsc` без emit, два проекта: базовый (`src/**`, `test/**`, `scripts/**`, `eslint.config.js`) и `test/types/tsconfig.json` (типовые тесты `test/types/*.types.ts`)                                         |
+| `pnpm test`           | Тесты через встроенный раннер: `node --test "test/**/*.test.ts"` — выполняются только `*.test.ts`                                                                                                         |
+| `pnpm test:coverage`  | Тесты с покрытием (`test/**/*.test.ts`); lcov в `coverage/`, пороги проверяет `scripts/check-coverage.mjs`                                                                                                |
+| `pnpm build`          | Сборка `tsc` → `dist/` (ESM `.js` + `.d.ts` + карты) и переписывание импортов в `.d.ts` на `.js`                                                                                                          |
+| `pnpm codegen`        | Кодогенерация `src/generated/**` из снимка схемы и документов; пишет только изменившиеся файлы, лишнее внутри каталога удаляет                                                                            |
+| `pnpm codegen:check`  | Повторная генерация в память и побайтовое сравнение с `src/generated/**` (коды 0/1/2; списки `missing:`/`stale:`/`modified:`)                                                                             |
+| `pnpm schema:fetch`   | Обновление снимка SDL живым GET; требует `SHIKIMORI_LIVE=1` и `SHIKIMORI_USER_AGENT` — только вручную                                                                                                     |
+| `pnpm schema:check`   | Снимок против живого SDL (тот же env) или офлайн: `node scripts/check-schema.mjs --file <путь>`                                                                                                           |
+| `pnpm knip`           | Мёртвый код, неиспользуемые экспорты и зависимости                                                                                                                                                        |
+| `pnpm pack:check`     | `publint` + `attw` (профиль node16; `--ignore-rules=cjs-resolves-to-esm`, `--exclude-entrypoints ./shikimori.schema.graphql`) + `pnpm knip`                                                               |
+| `pnpm pack:smoke`     | Сборка и `pnpm pack`, тарболл ставится во временные ESM- и CJS-проекты и запускается                                                                                                                      |
+| `pnpm changeset`      | Черновик релиза: файл changeset (SemVer-бамп + запись для `CHANGELOG.md`), коммитится вместе с кодом                                                                                                      |
+| `pnpm version`        | Changesets: потребить changeset-файлы — поднять версию, написать `CHANGELOG.md`; результат закоммитить                                                                                                    |
+| `pnpm release:status` | Changesets: что ждёт релиза (кандидаты на бамп)                                                                                                                                                           |
+| `pnpm release:check`  | Стражи релиза и заметки: версия `package.json` равна верхнему разделу `CHANGELOG.md` (строгий semver, тело непустое); с `--repo` — тег `v<версия>` ещё не существует. Без `--out` печатает заметки релиза |
+| `pnpm check`          | `lint` + `format:check` + `typecheck` + `test` + `build` + `codegen:check` + `knip` + `pack:check`                                                                                                        |
+| `pnpm verify`         | `check` (включая `codegen:check`) + `pack:smoke` — полный гейт перед отчётом                                                                                                                              |
 
 ## Правила кода (`src/**`)
 
@@ -103,8 +104,10 @@ Shikimori на Node.js: только чтение, ноль runtime-зависи
 ## Запреты
 
 - Не коммитить, не пушить и не публиковать без явной просьбы владельца.
-- Публикация в npm — только владельцем через воркфлоу релиза (`.github/workflows/release.yml`);
-  `pnpm publish` вручную запрещён.
+- Публикация в npm запрещена, включая `pnpm publish`. Релиз создаёт только воркфлоу
+  `.github/workflows/release.yml` (`workflow_dispatch` с `main`) после одобрения
+  environment `release`. Теги `v*`, релизы и их ассеты вручную не создаются, не
+  изменяются и не заменяются.
 - `SPEC.md` не править (меняет только владелец). Расхождение кода со спецификацией —
   запись в `DECISIONS.md` и сообщение в отчёте.
 - `shikimori.io` из тестов и скриптов не трогать: без live-режима — никакой сети;
