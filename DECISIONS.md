@@ -1074,3 +1074,15 @@ Node), остальное — осознанный остаток.
   5 info — только правки документа: PVR включён, барьеры GitHub настроены, `state` и
   `code_challenge` уходят в авторизационный URL, `allowInsecureHttp` есть у
   `ShikimoriClient`, Renovate не был упомянут, Dependabot alerts не включены.
+
+## D-0037. Dependabot alerts включены (2027-01-01)
+
+- **Решение.** По находке Low-1 повторного аудита (D-0036) владелец включил Dependabot
+  alerts (`PUT /repos/{owner}/{repo}/vulnerability-alerts`); вместе с ними поднялся
+  dependency graph. Dependabot security updates (автоматические PR) оставлены
+  выключенными: обновления зависимостей ведёт Renovate, второй канал давал бы дубли.
+- **Состояние на включении.** Два оповещения `medium` в `minimatch@10.2.6` (область
+  development, через `graphql-config`) — те же, о которых сообщает `pnpm audit`;
+  первые исправленные версии — `minimatch` 11.0.1 и 11.0.8, то есть мажор выше
+  транзивной линейки 10.x.
+- **Документы.** `SECURITY.md` — пункт `pnpm audit` в «Цепочке поставок».
