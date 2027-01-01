@@ -65,6 +65,8 @@ Conventional Commits: `feat:`, `fix:`, `docs:`, `chore:`, … Сообщения
   (`src/operations/*.graphql`): `pnpm codegen` — и обновлённый `src/generated/**`
   коммитится в том же PR; `pnpm codegen:check` обязан быть зелёным (см.
   [docs/schema-updates.md](./docs/schema-updates.md)).
+- Шаги `uses:` в workflow — только с полным SHA и комментарием версии: политика Actions
+  (`sha_pinning_required`) отклоняет теги; SHA действий обновляет Renovate.
 - Живые скрипты снимка (`pnpm schema:fetch`, `pnpm schema:check` без `--file`) требуют
   `SHIKIMORI_LIVE=1` и `SHIKIMORI_USER_AGENT`; снимок обновляется только вручную.
   Единственный автоматический живой запрос — еженедельный `schema:check` в
