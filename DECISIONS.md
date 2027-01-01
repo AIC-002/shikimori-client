@@ -1155,7 +1155,7 @@ Node), остальное — осознанный остаток.
   `test/unit/release-check.test.ts` (25 — извлечение заметок, `tagExists` с фальшивым
   раннером `gh`, CLI во временных каталогах и через шов `runCli`, отказ `+build`,
   экранирование и предел диагностики) и `test/unit/release-workflow.test.ts`
-  (11 текстовых стражей YAML: `uses:` только полный SHA с комментарием версии; ровно три
+  (13 текстовых стражей YAML: `uses:` только полный SHA с комментарием версии; ровно три
   write-скоупа в `release.yml` и `permissions` только на верхнем уровне во всех
   воркфлоу; в `ci.yml`/`schema-check.yml` write-скоупов нет; `on:` только
   `workflow_dispatch`, `dry_run` — boolean с `default: true`; условие публикации
@@ -1214,6 +1214,17 @@ Node), остальное — осознанный остаток.
   приводит `null`, `false` и пустую строку к `0`; исправлено сравнением имени события),
   раунд 3 — approve. Попутный факт: `pnpm audit --audit-level=critical` работает по
   lockfile без `node_modules` (проба во временной копии: 2 moderate, exit 0).
+- **Найдено исполнением — первый dispatch (2027-01-01).** GitHub отклонил файл при
+  dispatch: `422 Invalid Argument … Unrecognized named-value: 'runner'` — контекст
+  `runner` недоступен в `env` уровня job, только внутри шагов. `RELEASE_DIR` перенесён
+  в `env` шагов, `subject-path` — через `runner.temp` напрямую; добавлены два стража
+  (`runner`/`steps`/`env`/`job` только внутри шагов; каждый шаг с `RELEASE_DIR` объявляет его сам);
+  тестов в `release-workflow.test.ts` — 13, в наборе 457. Маркер невалидного файла —
+  failed-прогон `release.yml` с событием `push` и без job на каждом push ветки с таким
+  файлом — создавался с первого push ветки PR, но историю запусков `release.yml` никто
+  не проверил, и ни один из трёх обзоров не сверил правило доступности контекстов.
+  Теперь после push ветки с правкой воркфлоу проверять `gh run list --workflow=release.yml`
+  (`docs/release.md`, «Границы стражей»).
 
 ## D-0040. Changesets: две ошибки настройки, найденные исполнением (2027-01-01)
 

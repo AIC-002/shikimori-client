@@ -29,8 +29,6 @@ jobs:
     name: release (ubuntu, node 24)
     runs-on: ubuntu-latest
     environment: release
-    env:
-      RELEASE_DIR: ${{ runner.temp }}/release
     steps:
       # ни один шаг не пушит: учётные данные не остаются в .git/config
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -50,11 +48,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      # GH_TOKEN передаётся только шагам с gh: pnpm verify и pack идут без токена в окружении
+      # GH_TOKEN передаётся только шагам с gh: pnpm verify и pack идут без токена в окружении.
+      # Контекст runner существует только внутри шагов, поэтому RELEASE_DIR объявляется каждому шагу отдельно.
       - name: Release guards and notes
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_DIR: ${{ runner.temp }}/release
         run: >-
           node scripts/release-check.mjs
           --repo "$GITHUB_REPOSITORY"
@@ -67,6 +67,7 @@ jobs:
       - name: Tarball and SHA256SUMS
         env:
           VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_DIR: ${{ runner.temp }}/release
         run: |
           pnpm pack --pack-destination "$RELEASE_DIR"
           cd "$RELEASE_DIR"
@@ -87,7 +88,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ env.RELEASE_DIR }}/shikimori-client-${{ steps.release.outputs.version }}.tgz
+          subject-path: ${{ runner.temp }}/release/shikimori-client-${{ steps.release.outputs.version }}.tgz
       # gh создаёт тег при создании релиза: --target привязывает его к коммиту,
       # с которого запущен прогон, а не к текущему кончику ветки по умолчанию
       - name: Tag and release
@@ -95,6 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_DIR: ${{ runner.temp }}/release
         run: |
           # повторный страж тега: пока шёл verify, тег могла создать другая сборка
           node scripts/release-check.mjs --repo "$GITHUB_REPOSITORY" --out "$RELEASE_DIR/RELEASE_NOTES.md"
