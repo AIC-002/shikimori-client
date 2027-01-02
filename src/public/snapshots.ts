@@ -6,7 +6,11 @@ export {
   ANIME_SNAPSHOT_MANIFEST_FORMAT,
   ANIME_SNAPSHOT_MANIFEST_NAME,
   ANIME_SNAPSHOT_MANIFEST_VERSION,
+  FRANCHISE_SNAPSHOT_FILE_PREFIX,
+  FRANCHISE_SNAPSHOT_FORMAT,
+  FRANCHISE_SNAPSHOT_FORMAT_VERSION,
 } from '../snapshots/format.ts';
+export { ANIME_PROJECTIONS } from '../snapshots/types.ts';
 export type {
   AnimeArchiveOptions,
   AnimeArchiveResult,
@@ -25,5 +29,11 @@ export type {
   AnimeSnapshotResult,
   AnimeSnapshotStatus,
   AnimeSnapshotStored,
+  FranchiseSnapshotEnvelope,
+  FranchiseSnapshotMissing,
+  FranchiseSnapshotOptions,
+  FranchiseSnapshotResult,
+  FranchiseSnapshotStatus,
+  FranchiseSnapshotStored,
   ShikimoriSnapshots,
 } from '../snapshots/types.ts';

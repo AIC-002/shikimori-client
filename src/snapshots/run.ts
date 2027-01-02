@@ -13,8 +13,13 @@ import type { Requester } from '../helpers/requester.ts';
 import { redactFields } from '../internal/redact.ts';
 import type { Timers } from '../internal/timers.ts';
 import type { ShikimoriLogFields, ShikimoriLogger } from '../observability.ts';
-import { animeByIds, animeDetails } from '../public/operations.ts';
-import type { AnimeCard, AnimeDetails, BatchSettings } from '../public/operations.ts';
+import { animeByIds, animeCharacters, animeDetails } from '../public/operations.ts';
+import type {
+  AnimeCard,
+  AnimeCharacters,
+  AnimeDetails,
+  BatchSettings,
+} from '../public/operations.ts';
 import type { ByIdsResult, Priority } from '../types.ts';
 import { version } from '../version.ts';
 import { defaultArchivePath, packSnapshotDir } from './archive/pack.ts';
@@ -23,6 +28,7 @@ import {
   ANIME_SNAPSHOT_FORMAT,
   ANIME_SNAPSHOT_FORMAT_VERSION,
   ANIME_SNAPSHOT_MANIFEST_NAME,
+  assertSnapshotSize,
   parseSnapshot,
   parseSnapshotFileName,
   sameSnapshot,
@@ -37,6 +43,7 @@ import {
   parseManifest,
   serializeManifest,
 } from './manifest.ts';
+import { isAnimeProjection } from './types.ts';
 import type {
   AnimeArchiveResult,
   AnimeIdSource,
@@ -59,12 +66,15 @@ export interface RunAnimeSnapshotDeps {
   readonly options: AnimeSnapshotOptions;
 }
 
-const CARD_CHUNK_SIZE = 50;
-const DETAILS_CHUNK_SIZE = 10;
+const CHUNK_SIZES: Record<AnimeProjection, number> = {
+  card: 50,
+  details: 10,
+  characters: 10,
+};
 const STRIKE_LIMIT = 3;
 const PRIORITIES: ReadonlySet<Priority> = new Set<Priority>(['user', 'interactive', 'background']);
 
-type SnapshotItem = AnimeCard | AnimeDetails;
+type SnapshotItem = AnimeCard | AnimeDetails | AnimeCharacters;
 
 interface FolderDeclaration {
   readonly folderProjection: AnimeProjection | undefined;
@@ -87,12 +97,8 @@ function validateRunArguments(ids: AnimeIdSource, options: AnimeSnapshotOptions)
       'Snapshot dir must be a non-empty string without null bytes',
     );
   }
-  if (
-    options.projection !== undefined &&
-    options.projection !== 'card' &&
-    options.projection !== 'details'
-  ) {
-    throw new ShikimoriArgumentError({}, 'Snapshot projection must be card or details');
+  if (options.projection !== undefined && !isAnimeProjection(options.projection)) {
+    throw new ShikimoriArgumentError({}, 'Snapshot projection must be card, details or characters');
   }
   if (options.priority !== undefined && !PRIORITIES.has(options.priority)) {
     throw new ShikimoriArgumentError(
@@ -178,9 +184,9 @@ async function declareFolder(
 
 /**
  * Прогон снапшотов аниме: вычитка источника id, запросы чанками (card — по 50,
- * details — по 10), запись файлов и манифеста. Итог — записи в порядке
- * запрошенных id; отмена и закрытие клиента отклоняют прогон после дозаписи
- * манифеста по факту.
+ * details и characters — по 10), запись файлов и манифеста. Итог — записи в
+ * порядке запрошенных id; отмена и закрытие клиента отклоняют прогон после
+ * дозаписи манифеста по факту.
  */
 export async function runAnimeSnapshot(deps: RunAnimeSnapshotDeps): Promise<AnimeSnapshotResult> {
   const { requester, fs, timers, logger } = deps;
@@ -203,7 +209,7 @@ export async function runAnimeSnapshot(deps: RunAnimeSnapshotDeps): Promise<Anim
 
   const fetchedAt = new Date(timers.now()).toISOString();
   const generator = `shikimori-client/${version}`;
-  const chunkSize = projection === 'card' ? CARD_CHUNK_SIZE : DETAILS_CHUNK_SIZE;
+  const chunkSize = CHUNK_SIZES[projection];
   const entries: AnimeSnapshotEntry[] = [];
   const updated: AnimeSnapshotManifestEntry[] = [];
   const tallies: {
@@ -298,7 +304,7 @@ export async function runAnimeSnapshot(deps: RunAnimeSnapshotDeps): Promise<Anim
       try {
         const parsed = parseSnapshot(existing.toString('utf8'));
         if (!parsed.ok && parsed.reason === 'unsupported') {
-          // Файл нашего формата, но записан другой версией формата — не перезаписываем
+          // Файл нашего формата другой версии или с неизвестной проекцией — не перезаписываем
           recordFailed(
             id,
             new ShikimoriSnapshotError({ kind: 'manifest_unsupported', path: file }),
@@ -323,6 +329,7 @@ export async function runAnimeSnapshot(deps: RunAnimeSnapshotDeps): Promise<Anim
     }
     signal?.throwIfAborted();
     try {
+      assertSnapshotSize(text, file);
       await fs.writeAtomic(file, Buffer.from(text, 'utf8'), signal);
     } catch (error) {
       if (signal?.aborted === true) {
@@ -358,9 +365,14 @@ export async function runAnimeSnapshot(deps: RunAnimeSnapshotDeps): Promise<Anim
 
   const fetchChunk = (chunk: readonly number[]): Promise<ByIdsResult<SnapshotItem>> => {
     const settings: BatchSettings = { priority: options.priority ?? 'background', signal };
-    return projection === 'card'
-      ? animeByIds(requester, chunk, settings)
-      : animeDetails(requester, chunk, settings);
+    switch (projection) {
+      case 'card':
+        return animeByIds(requester, chunk, settings);
+      case 'details':
+        return animeDetails(requester, chunk, settings);
+      case 'characters':
+        return animeCharacters(requester, chunk, settings);
+    }
   };
 
   // GraphQL-ошибка на чанке — сервер ответил: чанк повторяется по одному id,
@@ -415,8 +427,10 @@ export async function runAnimeSnapshot(deps: RunAnimeSnapshotDeps): Promise<Anim
       projection,
       entries: merged,
     });
+    const text = serializeManifest(manifest);
     try {
-      await fs.writeAtomic(manifestPath, Buffer.from(serializeManifest(manifest), 'utf8'));
+      assertSnapshotSize(text, manifestPath);
+      await fs.writeAtomic(manifestPath, Buffer.from(text, 'utf8'));
     } catch (error) {
       if (error instanceof ShikimoriSnapshotError) {
         throw error;

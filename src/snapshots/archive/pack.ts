@@ -1,6 +1,7 @@
 // Упаковка папки снапшотов в архив: единственный потребитель порта ФС
 // среди архивных модулей. Порядок записей: manifest.json, далее файлы
-// снапшотов по возрастанию числового id; чужие файлы не читаются.
+// снапшотов по возрастанию числового id, затем файлы франшиз по возрастанию
+// слага; чужие файлы не читаются.
 
 import { basename, dirname, join, resolve } from 'node:path';
 
@@ -9,6 +10,8 @@ import type { Timers } from '../../internal/timers.ts';
 import {
   ANIME_SNAPSHOT_ARCHIVE_EXTENSION,
   ANIME_SNAPSHOT_MANIFEST_NAME,
+  franchiseSnapshotFileName,
+  parseFranchiseSnapshotFileName,
   parseSnapshotFileName,
   snapshotFileName,
 } from '../format.ts';
@@ -56,6 +59,7 @@ export async function packSnapshotDir(params: PackSnapshotDirParams): Promise<An
 
   const listing = await fs.readdir(dir);
   const ids: number[] = [];
+  const franchiseSlugs: string[] = [];
   let hasManifest = false;
   for (const entry of listing) {
     if (!entry.isFile) {
@@ -68,12 +72,19 @@ export async function packSnapshotDir(params: PackSnapshotDirParams): Promise<An
     const id = parseSnapshotFileName(entry.name);
     if (id !== undefined) {
       ids.push(id);
+      continue;
+    }
+    const franchiseSlug = parseFranchiseSnapshotFileName(entry.name);
+    if (franchiseSlug !== undefined) {
+      franchiseSlugs.push(franchiseSlug);
     }
   }
   ids.sort((a, b) => a - b);
+  franchiseSlugs.sort();
   const names = [
     ...(hasManifest ? [ANIME_SNAPSHOT_MANIFEST_NAME] : []),
     ...ids.map((id) => snapshotFileName(id)),
+    ...franchiseSlugs.map((slug) => franchiseSnapshotFileName(slug)),
   ];
 
   // Проверки до и после каждого чтения держат задержку отмены в пределах

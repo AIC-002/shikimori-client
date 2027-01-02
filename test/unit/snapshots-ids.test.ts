@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ShikimoriArgumentError } from '../../src/errors.ts';
-import { collectIds } from '../../src/snapshots/ids.ts';
+import { collectIds, isFranchiseSlug, validateFranchiseSlug } from '../../src/snapshots/ids.ts';
 import type { AnimeId, AnimeIdSource } from '../../src/snapshots/types.ts';
 
 test('Snapshots: числа и строки цифр валидируются и приводятся к числу', async () => {
@@ -146,4 +146,57 @@ test('Snapshots: отмена между элементами асинхронн
     (error: unknown) => error === reason,
   );
   assert.deepEqual(closed, [true]);
+});
+
+test('Snapshots: слаг франшизы — таблица допустимых значений', () => {
+  const valid: readonly string[] = [
+    'frieren',
+    'science_adventure',
+    'a1_b2',
+    'a'.repeat(64),
+    '0',
+    '_',
+  ];
+  for (const slug of valid) {
+    assert.equal(isFranchiseSlug(slug), true, `slug: ${slug}`);
+    assert.equal(validateFranchiseSlug(slug), slug, `slug: ${slug}`);
+  }
+});
+
+test('Snapshots: слаг франшизы — таблица недопустимых значений', () => {
+  const invalid: readonly unknown[] = [
+    '',
+    'a'.repeat(65),
+    'Frieren',
+    'fri-en',
+    'fri.en',
+    '../x',
+    'a/b',
+    'a\\b',
+    'a\0b',
+    'a b',
+    'Привет',
+    'frieren ',
+    42,
+    null,
+    undefined,
+    true,
+    {},
+    [],
+  ];
+  for (const slug of invalid) {
+    assert.equal(isFranchiseSlug(slug), false, `slug: ${String(slug)}`);
+    assert.throws(
+      () => validateFranchiseSlug(slug),
+      (error: unknown) => {
+        assert.ok(error instanceof ShikimoriArgumentError);
+        assert.equal(
+          error.message,
+          'Franchise slug must be 1-64 characters: lowercase latin letters, digits or underscore',
+        );
+        return true;
+      },
+      `slug: ${String(slug)}`,
+    );
+  }
 });

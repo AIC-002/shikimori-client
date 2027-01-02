@@ -1,0 +1,44 @@
+{
+  "data": {
+    "animes": [
+      {
+        "url": "https://shikimori.one/animes/1",
+        "poster": { "mainUrl": "https://img.shikiimg.com/anime/frieren/main.webp" },
+        "airedOn": { "year": 2023 },
+        "score": 8.93,
+        "status": "released",
+        "kind": "tv",
+        "russian": "Провожающая в последний путь Фрирен",
+        "name": "Sousou no Frieren",
+        "id": "1"
+      },
+      {
+        "id": "2",
+        "name": "Sousou no Frieren 2nd Season",
+        "russian": "Провожающая в последний путь Фрирен 2",
+        "kind": "tv",
+        "status": "ongoing",
+        "score": 8.81,
+        "url": "https://shikimori.one/animes/2",
+        "airedOn": { "year": 2026 },
+        "poster": { "mainUrl": null }
+      },
+      {
+        "poster": { "mainUrl": "https://img.shikiimg.com/anime/frieren/movie.webp" },
+        "airedOn": { "year": 2024 },
+        "score": null,
+        "status": "anounced",
+        "kind": "movie",
+        "russian": null,
+        "name": "Sousou no Frieren Movie",
+        "url": "https://shikimori.one/animes/3",
+        "id": "3"
+      }
+    ]
+  },
+  "formatVersion": 1,
+  "franchise": "frieren",
+  "censored": null,
+  "fetchedAt": "2027-01-01T12:00:00.000Z",
+  "format": "shikimori-franchise-snapshot"
+}

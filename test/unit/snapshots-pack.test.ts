@@ -96,6 +96,44 @@ test('Snapshots pack: порядок — manifest.json первым, далее 
   }
 });
 
+test('Snapshots pack: файлы франшиз — после снапшотов тайтлов, по возрастанию слага', async () => {
+  const context = withSnapshotsDir([
+    ['manifest.json', '{"count":2}'],
+    ['5114.shiki', 'five thousand one hundred fourteen'],
+    ['1.shiki', 'one'],
+    ['franchise-b.shiki', 'franchise b'],
+    ['franchise-a.shiki', 'franchise a'],
+    ['franchise-A.shiki', 'uppercase slug is foreign'],
+    ['franchise-a.b.shiki', 'dot in slug is foreign'],
+    ['franchise-x.txt', 'wrong extension is foreign'],
+  ]);
+  const dir = dirname(context.snapshotsDir);
+  try {
+    const names: string[] = [];
+    const result = await packSnapshotDir({
+      dir: context.snapshotsDir,
+      output: context.output,
+      fs: createNodeFs(context.timers),
+      timers: context.timers,
+      format: namesFormat(names),
+    });
+    assert.deepEqual(names, [
+      'manifest.json',
+      '1.shiki',
+      '5114.shiki',
+      'franchise-a.shiki',
+      'franchise-b.shiki',
+    ]);
+    assert.deepEqual(result, {
+      path: resolve(context.output),
+      entries: 5,
+      bytes: 0,
+    });
+  } finally {
+    removeTempDir(dir);
+  }
+});
+
 test('Snapshots pack: чужие файлы, каталоги и симлинки в архив не попадают', async () => {
   const context = withSnapshotsDir([
     ['1.shiki', 'one'],

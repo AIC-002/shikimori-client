@@ -5,6 +5,7 @@ import type { Requester } from '../helpers/requester.ts';
 import type { Timers } from '../internal/timers.ts';
 import type { ShikimoriLogger } from '../observability.ts';
 import { defaultArchivePath, packSnapshotDir } from './archive/pack.ts';
+import { runFranchiseSnapshot } from './franchise.ts';
 import { createNodeFs } from './fs.ts';
 import type { SnapshotFs } from './fs.ts';
 import { runAnimeSnapshot } from './run.ts';
@@ -14,6 +15,8 @@ import type {
   AnimeIdSource,
   AnimeSnapshotOptions,
   AnimeSnapshotResult,
+  FranchiseSnapshotOptions,
+  FranchiseSnapshotResult,
   ShikimoriSnapshots,
 } from './types.ts';
 
@@ -41,6 +44,15 @@ export function createBoundSnapshots(deps: BoundSnapshotsDeps): ShikimoriSnapsho
         timers: deps.timers,
         logger: deps.logger,
         ids,
+        options,
+      });
+    },
+    franchise(slug: string, options: FranchiseSnapshotOptions): Promise<FranchiseSnapshotResult> {
+      return runFranchiseSnapshot({
+        requester: deps.requester,
+        fs,
+        timers: deps.timers,
+        slug,
         options,
       });
     },

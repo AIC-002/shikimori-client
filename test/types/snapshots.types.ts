@@ -2,13 +2,17 @@
 // компилятором (tsc --project test/types/tsconfig.json), раннер файл не запускает.
 
 import {
+  ANIME_PROJECTIONS,
   ANIME_SNAPSHOT_EXTENSION,
   ANIME_SNAPSHOT_FORMAT,
   ANIME_SNAPSHOT_FORMAT_VERSION,
   ANIME_SNAPSHOT_MANIFEST_FORMAT,
   ANIME_SNAPSHOT_MANIFEST_VERSION,
+  FRANCHISE_SNAPSHOT_FILE_PREFIX,
+  FRANCHISE_SNAPSHOT_FORMAT,
+  FRANCHISE_SNAPSHOT_FORMAT_VERSION,
 } from '../../src/public/snapshots.ts';
-import type { AnimeDetails } from '../../src/public/operations.ts';
+import type { AnimeCard, AnimeCharacters, AnimeDetails } from '../../src/public/operations.ts';
 import type {
   AnimeArchiveOptions,
   AnimeArchiveResult,
@@ -23,6 +27,12 @@ import type {
   AnimeSnapshotOptions,
   AnimeSnapshotResult,
   AnimeSnapshotStored,
+  FranchiseSnapshotEnvelope,
+  FranchiseSnapshotMissing,
+  FranchiseSnapshotOptions,
+  FranchiseSnapshotResult,
+  FranchiseSnapshotStatus,
+  FranchiseSnapshotStored,
   ShikimoriSnapshots,
 } from '../../src/public/snapshots.ts';
 
@@ -44,6 +54,8 @@ takeIds(syncIds());
 takeIds(asyncIds());
 
 const projection: AnimeProjection = 'details';
+const charactersProjection: AnimeProjection = 'characters';
+const projectionsList: readonly AnimeProjection[] = ANIME_PROJECTIONS;
 const run: Promise<AnimeSnapshotResult> = snapshots.anime([1, 2], { dir: '/tmp/snapshots' });
 const withAllOptions: Promise<AnimeSnapshotResult> = snapshots.anime(['1'], {
   dir: '/tmp/snapshots',
@@ -90,6 +102,7 @@ const envelope: AnimeSnapshotEnvelope = {
   data: { id: '5114', name: 'Fullmetal Alchemist: Brotherhood' },
 };
 const typedEnvelope: AnimeSnapshotEnvelope<AnimeDetails> | undefined = undefined;
+const charactersEnvelope: AnimeSnapshotEnvelope<AnimeCharacters> | undefined = undefined;
 const manifestEntry: AnimeSnapshotManifestEntry = {
   id: 5114,
   file: `5114${ANIME_SNAPSHOT_EXTENSION}`,
@@ -119,8 +132,43 @@ const archiveCallWithOptions: Promise<AnimeArchiveResult> = snapshots.archive('/
   signal: undefined,
 });
 
+// снапшот франшизы: вызов, опции и сужение результата по status
+const hasFranchiseMethod: 'franchise' extends keyof ShikimoriSnapshots ? true : false = true;
+const franchiseRun: Promise<FranchiseSnapshotResult> = snapshots.franchise('frieren', {
+  dir: '/tmp/snapshots',
+});
+const franchiseAllOptions: FranchiseSnapshotOptions = {
+  dir: '/tmp/snapshots',
+  censored: false,
+  priority: 'user',
+  signal: undefined,
+};
+// @ts-expect-error censored — только boolean
+const franchiseBadCensored: FranchiseSnapshotOptions = { dir: '/tmp/snapshots', censored: 'no' };
+const franchiseStatus: FranchiseSnapshotStatus = 'written';
+let franchiseStored: FranchiseSnapshotStored | undefined;
+let franchiseMissing: FranchiseSnapshotMissing | undefined;
+declare const franchiseResult: FranchiseSnapshotResult;
+if (franchiseResult.status === 'written' || franchiseResult.status === 'unchanged') {
+  franchiseStored = franchiseResult;
+} else if (franchiseResult.status === 'missing') {
+  franchiseMissing = franchiseResult;
+}
+const franchiseEnvelope: FranchiseSnapshotEnvelope = {
+  format: FRANCHISE_SNAPSHOT_FORMAT,
+  formatVersion: FRANCHISE_SNAPSHOT_FORMAT_VERSION,
+  franchise: 'frieren',
+  censored: null,
+  fetchedAt: '2027-01-01T12:00:00.000Z',
+  data: { animes: [] },
+};
+const franchiseTypedEnvelope: FranchiseSnapshotEnvelope<AnimeCard> | undefined = undefined;
+const franchisePrefix: string = FRANCHISE_SNAPSHOT_FILE_PREFIX;
+
 void [
   projection,
+  charactersProjection,
+  projectionsList,
   run,
   withAllOptions,
   withArchiveFlag,
@@ -129,6 +177,16 @@ void [
   hasArchiveMethod,
   archiveCall,
   archiveCallWithOptions,
+  hasFranchiseMethod,
+  franchiseRun,
+  franchiseAllOptions,
+  franchiseBadCensored,
+  franchiseStatus,
+  franchiseStored,
+  franchiseMissing,
+  franchiseEnvelope,
+  franchiseTypedEnvelope,
+  franchisePrefix,
   stored,
   failed,
   absent,
@@ -138,5 +196,6 @@ void [
   archiveResult,
   envelope,
   typedEnvelope,
+  charactersEnvelope,
   manifest,
 ];

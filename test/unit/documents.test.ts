@@ -25,6 +25,7 @@ import {
 
 import {
   AnimeByIdsDocument,
+  AnimeCharactersDocument,
   AnimeDetailsDocument,
   AnimesOrderedByIdDocument,
   CharactersByIdsDocument,
@@ -43,6 +44,7 @@ const schema = buildSchema(readFileSync(`${root}/schema/shikimori.schema.graphql
 
 const DOCUMENTS: Readonly<Record<string, { toString(): string }>> = {
   'anime-by-ids.graphql': AnimeByIdsDocument,
+  'anime-characters.graphql': AnimeCharactersDocument,
   'anime-details.graphql': AnimeDetailsDocument,
   'animes-ordered-by-id.graphql': AnimesOrderedByIdDocument,
   'characters-by-ids.graphql': CharactersByIdsDocument,
@@ -58,6 +60,7 @@ const DOCUMENTS: Readonly<Record<string, { toString(): string }>> = {
 // $ids по таблице §5.11: строка через запятую, people — список [ID!]!.
 const IDS_TYPES: Readonly<Record<string, string>> = {
   'anime-by-ids.graphql': 'String!',
+  'anime-characters.graphql': 'String!',
   'manga-by-ids.graphql': 'String!',
   'characters-by-ids.graphql': 'String!',
   'anime-details.graphql': 'String!',
@@ -119,7 +122,7 @@ const files = readdirSync(operationsDir)
   .filter((name) => name.endsWith('.graphql'))
   .sort();
 
-test('S2: file set matches the eleven operations', () => {
+test('S2: file set matches the twelve operations', () => {
   assert.deepEqual(files, Object.keys(DOCUMENTS).sort());
 });
 
@@ -135,8 +138,8 @@ test('S2: operation names are unique', () => {
   const names = files.map(
     (name) => operationOf(parse(readFileSync(`${operationsDir}/${name}`, 'utf8'))).name?.value,
   );
-  assert.equal(names.length, 11);
-  assert.equal(new Set(names).size, 11);
+  assert.equal(names.length, 12);
+  assert.equal(new Set(names).size, 12);
 });
 
 test('S2: depth <= 5, no userRate/relationEn/relationRu, limit on list roots', () => {
@@ -224,4 +227,26 @@ test('S2: exported XxxDocument strings equal the .graphql files (freshness)', ()
       `${name}: generated document is stale`,
     );
   }
+});
+
+test('S2: anime-characters — без description/descriptionHtml/rolesRu, глубина ровно 5', () => {
+  const text = String(AnimeCharactersDocument);
+  for (const forbidden of [
+    'description',
+    'descriptionHtml',
+    'rolesRu',
+    'relationEn',
+    'relationRu',
+    'userRate',
+  ]) {
+    assert.ok(!text.includes(forbidden), `anime-characters must not contain ${forbidden}`);
+  }
+  const operation = operationOf(parse(text));
+  assert.equal(selectionDepth(operation.selectionSet.selections, 1), 5);
+  const rootField = operation.selectionSet.selections.find(
+    (selection): selection is FieldNode => selection.kind === Kind.FIELD,
+  );
+  const limitArg = rootField?.arguments?.find((arg) => arg.name.value === 'limit');
+  assert.ok(limitArg !== undefined, 'anime-characters root field declares limit');
+  assert.ok(variableMap(operation).has('limit'), 'anime-characters declares $limit');
 });
