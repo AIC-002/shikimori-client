@@ -1,0 +1,118 @@
+{
+  "id": "5114",
+  "name": "Fullmetal Alchemist: Brotherhood",
+  "russian": "Стальной алхимик: Братство",
+  "english": "Fullmetal Alchemist: Brotherhood",
+  "japanese": "鋼の錬金術師 FULLMETAL ALCHEMIST",
+  "synonyms": [
+    "Hagane no Renkinjutsushi: Fullmetal Alchemist",
+    "Братство стальных алхимиков"
+  ],
+  "kind": "tv",
+  "status": "released",
+  "rating": "pg_13",
+  "isCensored": false,
+  "score": 9.01,
+  "malScore": 9.13,
+  "malId": 5114,
+  "episodes": 64,
+  "episodesAired": 64,
+  "duration": 24,
+  "season": "spring_2009",
+  "origin": "manga",
+  "franchise": "fullmetal_alchemist",
+  "licenseNameRu": null,
+  "licensors": ["AniLibria.TV"],
+  "description": "Альфонс и Эдвард Элрики нарушили запретное алхимическое правило и поплатились за это.\nВторая экранизация манги Хирому Аракавы.",
+  "descriptionSource": "manga",
+  "url": "https://shikimori.io/animes/z5114-fullmetal-alchemist-brotherhood",
+  "opengraphImageUrl": "https://shikimori.io/system/og/anime/5114.jpg",
+  "createdAt": "2009-04-05T00:00:00.000Z",
+  "updatedAt": "2024-06-01T10:30:00.000Z",
+  "nextEpisodeAt": null,
+  "airedOn": { "date": "2009-04-05", "year": 2009, "month": 4, "day": 5 },
+  "releasedOn": { "date": "2010-07-04", "year": 2010, "month": 7, "day": 4 },
+  "poster": {
+    "id": "5114-01",
+    "mainUrl": "https://img.shikiimg.com/animedbg8/anime/5114.jpg",
+    "originalUrl": "https://img.shikiimg.com/uploads/poster/animes/5114/40c4cba552dc60ebf02f8fc373b9a503.jpeg",
+    "miniUrl": "https://img.shikiimg.com/animedbg8/anime/5114_mini.jpg"
+  },
+  "genres": [
+    {
+      "id": "30",
+      "name": "Adventure",
+      "russian": "Приключения",
+      "kind": "positive",
+      "entryType": "Anime"
+    },
+    {
+      "id": "37",
+      "name": "Supernatural",
+      "russian": "Сверхъестественное",
+      "kind": "positive",
+      "entryType": "Anime"
+    },
+    {
+      "id": "8",
+      "name": "Drama",
+      "russian": "Драма",
+      "kind": "neutral",
+      "entryType": "Anime"
+    }
+  ],
+  "studios": [
+    {
+      "id": "4",
+      "name": "Bones",
+      "imageUrl": "https://shikimori.io/system/studios/4.jpg"
+    }
+  ],
+  "fandubbers": ["AniLibria.TV"],
+  "fansubbers": [],
+  "screenshots": [
+    {
+      "id": "5114-1",
+      "originalUrl": "https://img.shikiimg.com/screenshots/5114/1_original.jpg",
+      "x166Url": "https://img.shikiimg.com/screenshots/5114/1_x166.jpg",
+      "x332Url": "https://img.shikiimg.com/screenshots/5114/1_x332.jpg"
+    }
+  ],
+  "videos": [
+    {
+      "id": "101",
+      "imageUrl": "https://img.youtube.com/vi/2FebZm5UkRw/hqdefault.jpg",
+      "kind": "op",
+      "name": "Opening",
+      "playerUrl": "https://youtube.com/embed/2FebZm5UkRw",
+      "url": "https://youtube.com/watch?v=2FebZm5UkRw"
+    }
+  ],
+  "externalLinks": [
+    { "id": "910", "kind": "mal", "url": "https://myanimelist.net/anime/5114" }
+  ],
+  "related": [
+    {
+      "id": "4521",
+      "relationKind": "prequel",
+      "relationText": "Приквел",
+      "anime": {
+        "id": "4300",
+        "name": "Fullmetal Alchemist",
+        "russian": "Стальной алхимик",
+        "kind": "tv"
+      },
+      "manga": null
+    }
+  ],
+  "scoresStats": [
+    { "count": 132918, "score": 10 },
+    { "count": 41287, "score": 9.5 },
+    { "count": 9321, "score": 8 }
+  ],
+  "statusesStats": [
+    { "count": 245118, "status": "completed" },
+    { "count": 3900, "status": "watching" },
+    { "count": 12045, "status": "planned" }
+  ]
+}

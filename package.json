@@ -38,6 +38,11 @@
       "import": "./dist/public/schema.js",
       "default": "./dist/public/schema.js"
     },
+    "./snapshots": {
+      "types": "./dist/public/snapshots.d.ts",
+      "import": "./dist/public/snapshots.js",
+      "default": "./dist/public/snapshots.js"
+    },
     "./shikimori.schema.graphql": "./schema/shikimori.schema.graphql",
     "./package.json": "./package.json"
   },

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": 5114,
+      "file": "5114.shiki",
+      "sha256": "cba6b30d1060b2708cf61ca4143085cc82b69896c2dde3b71ee030224b97b304",
+      "bytes": 4285,
+      "fetchedAt": "2027-01-01T12:00:00.000Z"
+    },
+    {
+      "id": 1,
+      "file": "1.shiki",
+      "sha256": "696384aa9928ff671ab5f2199eae5976ea5d87b4f668cb732e182fb65a777c3c",
+      "bytes": 1812,
+      "fetchedAt": "2026-12-31T09:15:00.000Z"
+    }
+  ],
+  "generatedAt": "2027-01-01T12:00:00.000Z",
+  "generator": "shikimori-client/0.1.0",
+  "projection": "details"
+}

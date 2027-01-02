@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   type OAuthErrorKind,
   type ShikimoriErrorCode,
+  type SnapshotErrorKind,
   ShikimoriArgumentError,
   ShikimoriAuthError,
   ShikimoriClientClosedError,
@@ -16,6 +17,7 @@ import {
   ShikimoriOAuthError,
   ShikimoriRateLimitError,
   ShikimoriServerError,
+  ShikimoriSnapshotError,
   ShikimoriTimeoutError,
   ShikimoriTransportError,
   systemErrorCode,
@@ -40,6 +42,7 @@ const ERROR_CODE_VALUES = [
   'unauthorized',
   'graphql_error',
   'oauth_error',
+  'snapshot_error',
 ] as const;
 
 const OAUTH_KIND_VALUES = [
@@ -55,6 +58,15 @@ const OAUTH_KIND_VALUES = [
   'timeout',
   'invalid_response',
   'unexpected_status',
+] as const;
+
+const SNAPSHOT_KIND_VALUES = [
+  'io',
+  'manifest_unsupported',
+  'manifest_corrupt',
+  'projection_mismatch',
+  'archive_limit',
+  'format_limit',
 ] as const;
 
 interface ErrorCase {
@@ -182,6 +194,18 @@ function buildCases(): ErrorCase[] {
       retryable: false,
       transport: false,
     },
+    {
+      error: new ShikimoriSnapshotError({
+        kind: 'io',
+        path: '/tmp/snapshots/5114.shiki',
+        operation: 'write',
+        ...context,
+      }),
+      name: 'ShikimoriSnapshotError',
+      code: 'snapshot_error',
+      retryable: true,
+      transport: false,
+    },
   ];
 }
 
@@ -216,6 +240,7 @@ test('U15: errors work without context', () => {
     new ShikimoriServerError(),
     new ShikimoriInvalidResponseError(),
     new ShikimoriHttpError({ code: 'http_error' }),
+    new ShikimoriSnapshotError({ kind: 'manifest_corrupt' }),
   ];
   for (const error of bare) {
     assert.equal(error.url, undefined);
@@ -238,6 +263,10 @@ test('U15: messages are static and carry no context values', () => {
   assert.equal(
     new ShikimoriHttpError({ code: 'unexpected_redirect' }).message,
     'Unexpected redirect',
+  );
+  assert.equal(
+    new ShikimoriSnapshotError({ kind: 'io', path: '/tmp/snapshots' }).message,
+    'Snapshot operation failed',
   );
 });
 
@@ -334,12 +363,12 @@ test('U28: class-to-code snapshot covers the code set exactly', () => {
     code: error.code,
     declared: code,
   }));
-  assert.equal(samples.length, 14);
+  assert.equal(samples.length, 15);
   for (const { name, code, declared } of samples) {
     assert.equal(code, declared, `${name} code matches the declared table`);
   }
   const pairs = new Set(samples.map(({ name, code }) => `${name} -> ${code}`));
-  assert.equal(pairs.size, 14, 'each class-to-code pair occurs exactly once');
+  assert.equal(pairs.size, 15, 'each class-to-code pair occurs exactly once');
 
   const produced = new Set(samples.map(({ code }) => code));
   assert.deepEqual([...produced].sort(), [...ERROR_CODE_VALUES].sort());
@@ -355,4 +384,27 @@ test('U28: OAuthErrorKind is exactly the SPEC set', () => {
   for (const kind of OAUTH_KIND_VALUES) {
     assert.equal(new ShikimoriOAuthError({ kind, temporary: false }).kind, kind);
   }
+});
+
+test('U28: SnapshotErrorKind is exactly the declared set and retryable only for io', () => {
+  assert.equal(new Set(SNAPSHOT_KIND_VALUES).size, 6);
+  const typeSnapshot: Equals<SnapshotErrorKind, (typeof SNAPSHOT_KIND_VALUES)[number]> = true;
+  assert.equal(typeSnapshot, true);
+  for (const kind of SNAPSHOT_KIND_VALUES) {
+    const error = new ShikimoriSnapshotError({ kind });
+    assert.equal(error.kind, kind);
+    assert.equal(error.retryable, kind === 'io');
+    assert.equal(error.path, undefined);
+    assert.equal(error.operation, undefined);
+  }
+  const withContext = new ShikimoriSnapshotError({
+    kind: 'manifest_corrupt',
+    path: '/tmp/snapshots/manifest.json',
+    operation: 'read',
+    cause: CAUSE,
+  });
+  assert.equal(withContext.path, '/tmp/snapshots/manifest.json');
+  assert.equal(withContext.operation, 'read');
+  assert.equal(withContext.retryable, false);
+  assert.equal(withContext.cause, CAUSE);
 });

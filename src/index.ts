@@ -15,11 +15,17 @@ export {
   ShikimoriOAuthError,
   ShikimoriRateLimitError,
   ShikimoriServerError,
+  ShikimoriSnapshotError,
   ShikimoriTimeoutError,
   ShikimoriTransportError,
   systemErrorCode,
 } from './errors.ts';
-export type { OAuthErrorKind, ShikimoriErrorCode } from './errors.ts';
+export type {
+  OAuthErrorKind,
+  ShikimoriErrorCode,
+  SnapshotErrorKind,
+  SnapshotOperation,
+} from './errors.ts';
 export { defineDocument } from './graphql/typed-document.ts';
 export type {
   DocumentTypeDecoration,

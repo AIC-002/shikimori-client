@@ -15,7 +15,8 @@ export type ShikimoriErrorCode =
   | 'invalid_response'
   | 'unauthorized'
   | 'graphql_error'
-  | 'oauth_error';
+  | 'oauth_error'
+  | 'snapshot_error';
 
 /** Класс ошибки OAuth-вызова. */
 export type OAuthErrorKind =
@@ -229,6 +230,52 @@ export class ShikimoriOAuthError extends ShikimoriError {
     this.temporary = temporary;
     this.oauthError = oauthError;
     this.errorDescription = errorDescription;
+  }
+}
+
+/**
+ * Род сбоя операций снапшотов; ретраебельность есть только у `io`.
+ * `format_limit` — превышены ограничения формата файла: глубина вложенности
+ * или размер.
+ */
+export type SnapshotErrorKind =
+  | 'io'
+  | 'manifest_unsupported'
+  | 'manifest_corrupt'
+  | 'projection_mismatch'
+  | 'archive_limit'
+  | 'format_limit';
+
+/** Файловая операция, на которой сорвался прогон снапшотов. */
+export type SnapshotOperation = 'mkdir' | 'readdir' | 'read' | 'write' | 'rename' | 'archive';
+
+/**
+ * Ошибка операций снапшотов (snapshot_error): `kind` — род сбоя, `path` —
+ * абсолютный путь без секретов, `operation` — файловая операция.
+ */
+export class ShikimoriSnapshotError extends ShikimoriError {
+  readonly kind: SnapshotErrorKind;
+  readonly path: string | undefined;
+  readonly operation: SnapshotOperation | undefined;
+
+  constructor({
+    kind,
+    path,
+    operation,
+    ...context
+  }: {
+    kind: SnapshotErrorKind;
+    path?: string | undefined;
+    operation?: SnapshotOperation | undefined;
+  } & ShikimoriErrorContext) {
+    super('Snapshot operation failed', {
+      ...context,
+      code: 'snapshot_error',
+      retryable: kind === 'io',
+    });
+    this.kind = kind;
+    this.path = path;
+    this.operation = operation;
   }
 }
 
