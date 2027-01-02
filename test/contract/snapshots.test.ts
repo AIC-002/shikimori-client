@@ -17,7 +17,7 @@ import { createBoundSnapshots } from '../../src/snapshots/client.ts';
 import { serializeSnapshot } from '../../src/snapshots/format.ts';
 import { parseManifest } from '../../src/snapshots/manifest.ts';
 import type { ShikimoriSnapshots } from '../../src/snapshots/types.ts';
-import { ManualTimers, settleByManualTicks } from '../helpers/manual-timers.ts';
+import { ManualTimers, settleByManualTicks, tickUntil } from '../helpers/manual-timers.ts';
 import { readTar } from '../helpers/archive-reader.ts';
 import { makeTempDir, removeTempDir, snapshotPaths } from '../helpers/snapshots.ts';
 import { waitFor } from '../helpers/wait.ts';
@@ -214,18 +214,18 @@ test('Contract snapshots: отмена удержанного ответа — �
   const { client, timers, snapshots } = harnessOn(server.baseUrl);
   const controller = new AbortController();
   const reason = new Error('cancelled by test');
+  let pending: ReturnType<ShikimoriSnapshots['anime']> | undefined;
   try {
-    const pending = snapshots.anime([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], {
+    pending = snapshots.anime([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], {
       dir: snapshotsDir,
       signal: controller.signal,
     });
     // запрос второго чанка стоит в интервале планировщика: едет только по тикам
-    for (let attempt = 0; attempt < 10_000 && server.requests.length < 2; attempt += 1) {
-      timers.tick(1);
-      await new Promise((resolve) => {
-        setImmediate(resolve);
-      });
-    }
+    await tickUntil(
+      timers,
+      () => server.requests.length >= 2,
+      'second chunk request did not arrive',
+    );
     assert.equal(server.requests.length, 2, 'second chunk request did not arrive');
     controller.abort(reason);
     await assert.rejects(
@@ -244,6 +244,12 @@ test('Contract snapshots: отмена удержанного ответа — �
       [],
     );
   } finally {
+    // на пути провала прогон ещё в полёте: гасим его до закрытия клиента, иначе
+    // отказ всплывёт асинхронной активностью после конца теста
+    if (pending !== undefined) {
+      controller.abort(reason);
+      await settleByManualTicks(timers, pending).catch(() => undefined);
+    }
     releaseHold();
     await client.close();
     await server.close();
