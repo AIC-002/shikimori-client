@@ -3,6 +3,22 @@ import type { AnimeId, AnimeIdSource } from './types.ts';
 
 const DIGITS_ONLY = /^\d+$/;
 const ID_MESSAGE = 'Snapshot id must be a positive safe integer';
+const FRANCHISE_SLUG = /^[a-z0-9_]{1,64}$/u;
+const FRANCHISE_SLUG_MESSAGE =
+  'Franchise slug must be 1-64 characters: lowercase latin letters, digits or underscore';
+
+/** Проверяет слаг франшизы: 1–64 символа `[a-z0-9_]`; не бросает. */
+export function isFranchiseSlug(value: unknown): value is string {
+  return typeof value === 'string' && FRANCHISE_SLUG.test(value);
+}
+
+/** Слаг франшизы или ShikimoriArgumentError с единым текстом-подсказкой. */
+export function validateFranchiseSlug(slug: unknown): string {
+  if (!isFranchiseSlug(slug)) {
+    throw new ShikimoriArgumentError({}, FRANCHISE_SLUG_MESSAGE);
+  }
+  return slug;
+}
 
 /**
  * Полная вычитка источника идентификаторов: валидация каждого значения,

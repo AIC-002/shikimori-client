@@ -236,7 +236,8 @@ export class ShikimoriOAuthError extends ShikimoriError {
 /**
  * Род сбоя операций снапшотов; ретраебельность есть только у `io`.
  * `format_limit` — превышены ограничения формата файла: глубина вложенности
- * или размер.
+ * или размер. `manifest_corrupt` и `manifest_unsupported` относятся к любому
+ * файлу форматов снапшотов — манифесту, файлу тайтла и файлу франшизы.
  */
 export type SnapshotErrorKind =
   | 'io'

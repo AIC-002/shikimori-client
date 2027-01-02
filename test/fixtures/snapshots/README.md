@@ -1,11 +1,12 @@
 # Золотые фикстуры `client.snapshots`
 
-Файлы фиксируют байт-в-байт формат сериализации снапшотов (`1.shiki`, `5114.shiki`)
-и манифеста (`manifest.json`) и проверяются тестом `test/unit/snapshots-format.test.ts`.
-Все три файла получены интерпретатором Python (независимая от библиотеки реализация
+Файлы фиксируют байт-в-байт формат сериализации снапшотов (`1.shiki`, `5114.shiki`),
+манифеста (`manifest.json`) и файла франшизы (`franchise-frieren.shiki`) и проверяются
+тестом `test/unit/snapshots-format.test.ts`.
+Все файлы получены интерпретатором Python (независимая от библиотеки реализация
 формата) и не редактируются вручную. Входные объекты лежат рядом: `1.input.json`
-(полный конверт снапшота), `5114.input.json` (объект `data` конверта) и
-`manifest.input.json`.
+(полный конверт снапшота), `5114.input.json` (объект `data` конверта),
+`manifest.input.json` и `franchise-frieren.input.json` (полный конверт франшизы).
 
 Команды выполняются из корня репозитория; запись байтовая (UTF-8, LF, без BOM) —
 текстовый `open` на Windows дал бы CRLF.
@@ -43,6 +44,18 @@ python -I -c "import json, hashlib; src = json.load(open('test/fixtures/snapshot
 
 - sha256: `c2cce25c5f26c949a4ac815f0f61cd42dbfa73a7a26c9c29ddf7573f025d5c95`
 - размер: 634 байт
+
+## franchise-frieren.shiki
+
+Вход — `franchise-frieren.input.json`, полный конверт файла франшизы (порядок
+ключей во входе намеренно перепутан — сериализация сортирует ключи). Команда:
+
+```sh
+python -I -c "import json, hashlib; envelope = json.load(open('test/fixtures/snapshots/franchise-frieren.input.json', encoding='utf-8')); body = json.dumps(envelope, sort_keys=True, indent=2, ensure_ascii=False) + '\n'; payload = body.encode('utf-8'); open('test/fixtures/snapshots/franchise-frieren.shiki', 'wb').write(payload); print(hashlib.sha256(payload).hexdigest()); print(len(payload))"
+```
+
+- sha256: `7804e09179e3c27e608eb7b825a6520180d022b6a8185b8752314bc501ab291e`
+- размер: 1437 байт
 
 ## Замечания
 

@@ -6,9 +6,11 @@
 import type { ShikimoriClient, ByIdsResult } from '../../src/index.ts';
 import {
   AnimeByIdsDocument,
+  AnimeCharactersDocument,
   AnimesOrderedByIdDocument,
   PeopleByIdsDocument,
   animeByIds,
+  animeCharacters,
   animeDetails,
   animesOrderedById,
   charactersByIds,
@@ -23,6 +25,8 @@ import {
 import type {
   AnimeByIdsQuery,
   AnimeCard,
+  AnimeCharacters,
+  AnimeCharactersQuery,
   AnimeDetails,
   CharacterItem,
   CurrentUserQuery,
@@ -44,7 +48,10 @@ const requestByIdsLimited: Promise<AnimeByIdsQuery> = client.request(AnimeByIdsD
   ids: '5114',
   limit: 10,
 });
-void [requestByIds, requestByIdsLimited];
+const requestCharacters: Promise<AnimeCharactersQuery> = client.request(AnimeCharactersDocument, {
+  ids: '7',
+});
+void [requestByIds, requestByIdsLimited, requestCharacters];
 
 // helper'ы стадии 3b принимают сгенерированные документы
 const paged: AsyncIterable<AnimeCard[]> = client.paginate(
@@ -72,6 +79,7 @@ const wMangaByIds: Promise<ByIdsResult<MangaCard>> = mangaByIds(client, [5114]);
 const wCharacters: Promise<ByIdsResult<CharacterItem>> = charactersByIds(client, ['1']);
 const wPeople: Promise<ByIdsResult<PersonItem>> = peopleByIds(client, ['1', '2']);
 const wAnimeDetails: Promise<ByIdsResult<AnimeDetails>> = animeDetails(client, ['5114']);
+const wAnimeCharacters: Promise<ByIdsResult<AnimeCharacters>> = animeCharacters(client, ['7']);
 const wMangaDetails: Promise<ByIdsResult<MangaDetails>> = mangaDetails(client, ['5114']);
 void [
   wGenres,
@@ -84,6 +92,7 @@ void [
   wCharacters,
   wPeople,
   wAnimeDetails,
+  wAnimeCharacters,
   wMangaDetails,
 ];
 

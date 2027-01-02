@@ -1,0 +1,18 @@
+query AnimeCharacters($ids: String!, $limit: PositiveInt = 10) {
+  animes(ids: $ids, limit: $limit) {
+    id
+    characterRoles {
+      id
+      rolesEn
+      character {
+        id
+        name
+        russian
+        url
+        poster {
+          mainUrl
+        }
+      }
+    }
+  }
+}

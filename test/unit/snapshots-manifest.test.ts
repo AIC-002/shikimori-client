@@ -135,9 +135,6 @@ test('Snapshots: parseManifest отклоняет чужой формат и б�
       manifest['generator'] = null;
     }),
     manifestWith((manifest) => {
-      manifest['projection'] = 'tv';
-    }),
-    manifestWith((manifest) => {
       manifest['projection'] = 1;
     }),
     manifestWith((manifest) => {
@@ -210,7 +207,41 @@ test('Snapshots: parseManifest отклоняет записи с недопус
   }
 });
 
-test('Snapshots: parseManifest возвращает unsupported при чужой версии формата', () => {
+test('Snapshots: parseManifest отклоняет нестандартные метки времени', () => {
+  const bad: readonly string[] = [
+    '',
+    '2027-01-01',
+    '2027-01-01T12:00:00Z',
+    '2027-01-01T12:00:00.000Z\n',
+    'x'.repeat(100_000),
+  ];
+  for (const stamp of bad) {
+    const label = `for: ${stamp.slice(0, 24)}`;
+    assert.deepEqual(
+      parseManifest(
+        manifestWith((manifest) => {
+          manifest['generatedAt'] = stamp;
+        }),
+      ),
+      { ok: false, reason: 'corrupt' },
+      `generatedAt ${label}`,
+    );
+    assert.deepEqual(
+      parseManifest(
+        manifestWith((manifest) => {
+          manifest['entries'] = [{ ...ENTRY_1, fetchedAt: stamp }];
+          manifest['count'] = 1;
+        }),
+      ),
+      { ok: false, reason: 'corrupt' },
+      `entry fetchedAt ${label}`,
+    );
+  }
+  // каноническая форма проходит
+  assert.ok(parseManifest(buildManifest([ENTRY_1])).ok);
+});
+
+test('Snapshots: parseManifest возвращает unsupported при чужой версии формата или неизвестной проекции', () => {
   const unsupported: readonly string[] = [
     manifestWith((manifest) => {
       manifest['formatVersion'] = 2;
@@ -224,8 +255,26 @@ test('Snapshots: parseManifest возвращает unsupported при чужо�
     manifestWith((manifest) => {
       delete manifest['formatVersion'];
     }),
+    manifestWith((manifest) => {
+      manifest['projection'] = 'tv';
+    }),
   ];
   for (const text of unsupported) {
     assert.deepEqual(parseManifest(text), { ok: false, reason: 'unsupported' }, `for: ${text}`);
   }
+});
+
+test('Snapshots: parseManifest принимает манифест с проекцией characters', () => {
+  const text = serializeManifest(
+    createManifest({
+      generatedAt: '2027-01-01T12:00:00.000Z',
+      generator: 'shikimori-client/0.2.0',
+      projection: 'characters',
+      entries: [ENTRY_1],
+    }),
+  );
+  const parsed = parseManifest(text);
+  assert.ok(parsed.ok);
+  assert.equal(parsed.manifest.projection, 'characters');
+  assert.deepEqual(parsed.manifest.entries, [ENTRY_1]);
 });

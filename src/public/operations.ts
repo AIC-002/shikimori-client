@@ -7,6 +7,7 @@ import type { Requester } from '../helpers/requester.ts';
 import type { ByIdsResult, Priority, RequestOptions } from '../types.ts';
 import {
   AnimeByIdsDocument,
+  AnimeCharactersDocument,
   AnimeDetailsDocument,
   AnimesOrderedByIdDocument,
   CharactersByIdsDocument,
@@ -20,6 +21,7 @@ import {
 } from '../generated/graphql.ts';
 import type {
   AnimeByIdsQuery,
+  AnimeCharactersQuery,
   AnimeDetailsQuery,
   AnimesOrderedByIdQueryVariables,
   CharactersByIdsQuery,
@@ -36,6 +38,7 @@ import type {
 
 export {
   AnimeByIdsDocument,
+  AnimeCharactersDocument,
   AnimeDetailsDocument,
   AnimesOrderedByIdDocument,
   CharactersByIdsDocument,
@@ -50,6 +53,8 @@ export {
 export type {
   AnimeByIdsQuery,
   AnimeByIdsQueryVariables,
+  AnimeCharactersQuery,
+  AnimeCharactersQueryVariables,
   AnimeDetailsQuery,
   AnimeDetailsQueryVariables,
   AnimesOrderedByIdQuery,
@@ -78,6 +83,8 @@ export type AnimeCard = AnimeByIdsQuery['animes'][number];
 export type MangaCard = MangaByIdsQuery['mangas'][number];
 /** Полная карточка аниме (документ AnimeDetails). */
 export type AnimeDetails = AnimeDetailsQuery['animes'][number];
+/** Аниме с ролями персонажей без описаний (документ AnimeCharacters). */
+export type AnimeCharacters = AnimeCharactersQuery['animes'][number];
 /** Полная карточка манги (документ MangaDetails). */
 export type MangaDetails = MangaDetailsQuery['mangas'][number];
 /** Жанр (документ Genres). */
@@ -300,6 +307,27 @@ export function animeDetails(
   settings: BatchSettings = {},
 ): Promise<ByIdsResult<AnimeDetails>> {
   return byIds(requester, AnimeDetailsDocument, ids, {
+    extract: (result) => result.animes,
+    getId: (anime) => anime.id,
+    chunkSize: 10,
+    variables: {},
+    priority: settings.priority,
+    signal: settings.signal,
+    adaptive: settings.adaptive,
+  });
+}
+
+/**
+ * Аниме с ролями персонажей без описаний по id чанками по 10; при бюджетной
+ * ошибке сервера чанк делится пополам (`adaptive`), результат — в порядке
+ * запрошенных id.
+ */
+export function animeCharacters(
+  requester: Requester,
+  ids: readonly (string | number)[],
+  settings: BatchSettings = {},
+): Promise<ByIdsResult<AnimeCharacters>> {
+  return byIds(requester, AnimeCharactersDocument, ids, {
     extract: (result) => result.animes,
     getId: (anime) => anime.id,
     chunkSize: 10,

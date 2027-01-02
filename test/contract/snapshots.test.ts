@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -14,9 +14,9 @@ import { noopLogger } from '../../src/observability.ts';
 import { animesOrderedById } from '../../src/public/operations.ts';
 import { ShikimoriScheduler } from '../../src/scheduler/scheduler.ts';
 import { createBoundSnapshots } from '../../src/snapshots/client.ts';
-import { serializeSnapshot } from '../../src/snapshots/format.ts';
+import { serializeFranchiseSnapshot, serializeSnapshot } from '../../src/snapshots/format.ts';
 import { parseManifest } from '../../src/snapshots/manifest.ts';
-import type { ShikimoriSnapshots } from '../../src/snapshots/types.ts';
+import type { FranchiseSnapshotEnvelope, ShikimoriSnapshots } from '../../src/snapshots/types.ts';
 import { ManualTimers, settleByManualTicks, tickUntil } from '../helpers/manual-timers.ts';
 import { readTar } from '../helpers/archive-reader.ts';
 import { makeTempDir, removeTempDir, snapshotPaths } from '../helpers/snapshots.ts';
@@ -118,6 +118,64 @@ test('Contract snapshots: 60 id card — два запроса по границ
       missing: 0,
       skipped: 0,
     });
+  } finally {
+    await client.close();
+    await server.close();
+    removeTempDir(dir);
+  }
+});
+
+test('Contract snapshots: projection characters — запрос AnimeCharacters, файл с ролями', async () => {
+  const item = {
+    id: '7',
+    characterRoles: [
+      {
+        id: '1',
+        rolesEn: ['Main'],
+        character: {
+          id: '30',
+          name: 'Gon Freecss',
+          russian: 'Гон Фрикс',
+          url: 'https://shikimori.one/characters/30',
+          poster: { mainUrl: 'https://img.shikiimg.com/x.webp' },
+        },
+      },
+    ],
+  };
+  const server = await startMockServer([{ body: JSON.stringify({ data: { animes: [item] } }) }]);
+  const dir = makeTempDir();
+  const { dir: snapshotsDir, manifestPath } = snapshotPaths(dir);
+  const { client, timers, snapshots } = harnessOn(server.baseUrl);
+  try {
+    const result = await settleByManualTicks(
+      timers,
+      snapshots.anime([7], { dir: snapshotsDir, projection: 'characters' }),
+    );
+    assert.equal(server.requests.length, 1);
+    const recorded = JSON.parse(server.requests[0]?.body ?? '{}') as {
+      operationName?: string;
+      variables?: Record<string, unknown>;
+    };
+    assert.equal(recorded.operationName, 'AnimeCharacters');
+    assert.equal(recorded.variables?.ids, '7');
+
+    const text = readFileSync(join(snapshotsDir, '7.shiki'), 'utf8');
+    assert.equal(
+      text,
+      serializeSnapshot({
+        format: 'shikimori-anime-snapshot',
+        formatVersion: 1,
+        id: 7,
+        projection: 'characters',
+        fetchedAt: result.fetchedAt,
+        data: item,
+      }),
+    );
+    const manifest = parseManifest(readFileSync(manifestPath, 'utf8'));
+    assert.ok(manifest.ok);
+    assert.equal(manifest.manifest.projection, 'characters');
+    assert.equal(manifest.manifest.count, 1);
+    assert.equal(result.projection, 'characters');
   } finally {
     await client.close();
     await server.close();
@@ -382,6 +440,150 @@ test('Contract snapshots: client.snapshots.archive по готовой папк�
     );
     // папка не изменилась: архив — аддитивный артефакт
     assert.ok(!readdirSync(snapshotsDir).includes('manual.tar.gz'));
+  } finally {
+    await client.close();
+    await server.close();
+    removeTempDir(dir);
+  }
+});
+
+function franchisePage(ids: readonly string[]): string {
+  return JSON.stringify({
+    data: { animes: ids.map((id) => ({ id, name: `Anime ${id}` })) },
+  });
+}
+
+test('Contract snapshots: franchise — две страницы, запрос AnimesOrderedById, файл побайтово', async () => {
+  const firstPage = Array.from({ length: 50 }, (_, index) => String(index + 1));
+  const secondPage = ['51', '52', '53'];
+  const server = await startMockServer([
+    { body: franchisePage(firstPage) },
+    { body: franchisePage(secondPage) },
+  ]);
+  const dir = makeTempDir();
+  const { dir: snapshotsDir } = snapshotPaths(dir);
+  const { client, timers, snapshots } = harnessOn(server.baseUrl);
+  try {
+    const result = await settleByManualTicks(
+      timers,
+      snapshots.franchise('frieren', { dir: snapshotsDir, censored: false }),
+    );
+    assert.equal(server.requests.length, 2);
+    const variables = [
+      JSON.parse(server.requests[0]?.body ?? '{}') as Record<string, unknown>,
+      JSON.parse(server.requests[1]?.body ?? '{}') as Record<string, unknown>,
+    ];
+    for (const body of variables) {
+      assert.equal(body['operationName'], 'AnimesOrderedById');
+      const requestVariables = body['variables'] as Record<string, unknown>;
+      assert.equal(requestVariables['order'], 'id');
+      assert.equal(requestVariables['limit'], 50);
+      assert.equal(requestVariables['franchise'], 'frieren');
+      assert.equal(requestVariables['censored'], false);
+    }
+    assert.equal((variables[0]?.['variables'] as Record<string, unknown>)['page'], 1);
+    assert.equal((variables[1]?.['variables'] as Record<string, unknown>)['page'], 2);
+
+    assert.ok(result.status === 'written');
+    assert.equal(result.count, 53);
+    const envelope: FranchiseSnapshotEnvelope = {
+      format: 'shikimori-franchise-snapshot',
+      formatVersion: 1,
+      franchise: 'frieren',
+      censored: false,
+      fetchedAt: result.fetchedAt,
+      data: {
+        animes: [...firstPage, ...secondPage].map((id) => ({ id, name: `Anime ${id}` })),
+      },
+    };
+    assert.equal(
+      readFileSync(join(snapshotsDir, 'franchise-frieren.shiki'), 'utf8'),
+      serializeFranchiseSnapshot(envelope),
+    );
+    // файл франшизы не порождает манифест папки
+    assert.ok(!readdirSync(snapshotsDir).includes('manifest.json'));
+  } finally {
+    await client.close();
+    await server.close();
+    removeTempDir(dir);
+  }
+});
+
+test('Contract snapshots: franchise — отмена удержанной второй страницы, файла нет', async () => {
+  let releaseHold: () => void = () => {};
+  const hold = new Promise<void>((resolve) => {
+    releaseHold = resolve;
+  });
+  const firstPage = Array.from({ length: 50 }, (_, index) => String(index + 1));
+  const server = await startMockServer([
+    { body: franchisePage(firstPage) },
+    { hold, body: franchisePage(['51']) },
+  ]);
+  const dir = makeTempDir();
+  const { dir: snapshotsDir } = snapshotPaths(dir);
+  const { client, timers, snapshots } = harnessOn(server.baseUrl);
+  const controller = new AbortController();
+  const reason = new Error('cancelled by test');
+  let pending: ReturnType<ShikimoriSnapshots['franchise']> | undefined;
+  try {
+    pending = snapshots.franchise('frieren', { dir: snapshotsDir, signal: controller.signal });
+    // ранний отказ ждёт своей проверки, а не unhandledRejection раннера
+    void pending.catch(() => undefined);
+    await tickUntil(
+      timers,
+      () => server.requests.length >= 2,
+      'second page request did not arrive',
+    );
+    controller.abort(reason);
+    await assert.rejects(
+      settleByManualTicks(timers, pending),
+      (error: unknown) => error === reason,
+    );
+    assert.ok(!readdirSync(snapshotsDir).includes('franchise-frieren.shiki'));
+    await waitFor(
+      () => !readdirSync(snapshotsDir).some((name) => name.endsWith('.tmp')),
+      'temp files are still listed after cancellation',
+    );
+    assert.deepEqual(
+      readdirSync(snapshotsDir).filter((name) => name.endsWith('.tmp')),
+      [],
+    );
+  } finally {
+    // на пути провала вызов ещё в полёте: гасим его до закрытия клиента
+    if (pending !== undefined) {
+      controller.abort(reason);
+      await settleByManualTicks(timers, pending).catch(() => undefined);
+    }
+    releaseHold();
+    await client.close();
+    await server.close();
+    removeTempDir(dir);
+  }
+});
+
+test('Contract snapshots: прогон с archive true — файл франшизы последней записью архива', async () => {
+  const server = await startMockServer([{ body: animesBody(['1']) }]);
+  const dir = makeTempDir();
+  const { dir: snapshotsDir } = snapshotPaths(dir);
+  const { client, timers, snapshots } = harnessOn(server.baseUrl);
+  try {
+    mkdirSync(snapshotsDir, { recursive: true });
+    writeFileSync(join(snapshotsDir, 'franchise-x.shiki'), 'franchise payload');
+    const result = await settleByManualTicks(
+      timers,
+      snapshots.anime([1], { dir: snapshotsDir, archive: true }),
+    );
+    assert.equal(server.requests.length, 1);
+    const archivePath = join(dir, 'snapshots.tar.gz');
+    assert.ok(result.archive !== undefined);
+    assert.equal(result.archive.entries, 3);
+    assert.equal(result.archive.bytes, statSync(archivePath).size);
+    const entries = readTar(gunzipSync(await readFile(archivePath)));
+    assert.deepEqual(
+      entries.map((entry) => entry.name),
+      ['manifest.json', '1.shiki', 'franchise-x.shiki'],
+    );
+    assert.equal(entries[2]?.data.toString('utf8'), 'franchise payload');
   } finally {
     await client.close();
     await server.close();

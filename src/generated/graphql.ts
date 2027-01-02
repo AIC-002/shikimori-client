@@ -325,6 +325,14 @@ export type AnimeByIdsQueryVariables = Exact<{
 
 export type AnimeByIdsQuery = { animes: Array<{ id: string, name: string, russian: string | null, kind: AnimeKindEnum | null, status: AnimeStatusEnum | null, score: number | null, url: string, poster: { mainUrl: string } | null, airedOn: { year: number | null } | null }> };
 
+export type AnimeCharactersQueryVariables = Exact<{
+  ids: string;
+  limit?: number | null | undefined;
+}>;
+
+
+export type AnimeCharactersQuery = { animes: Array<{ id: string, characterRoles: Array<{ id: string, rolesEn: Array<string>, character: { id: string, name: string, russian: string | null, url: string, poster: { mainUrl: string } | null } }> | null }> };
+
 export type AnimeDetailsQueryVariables = Exact<{
   ids: string;
   limit?: number | null | undefined;
@@ -472,6 +480,26 @@ export const AnimeByIdsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<AnimeByIdsQuery, AnimeByIdsQueryVariables>;
+export const AnimeCharactersDocument = new TypedDocumentString(`
+    query AnimeCharacters($ids: String!, $limit: PositiveInt = 10) {
+  animes(ids: $ids, limit: $limit) {
+    id
+    characterRoles {
+      id
+      rolesEn
+      character {
+        id
+        name
+        russian
+        url
+        poster {
+          mainUrl
+        }
+      }
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<AnimeCharactersQuery, AnimeCharactersQueryVariables>;
 export const AnimeDetailsDocument = new TypedDocumentString(`
     query AnimeDetails($ids: String!, $limit: PositiveInt = 10) {
   animes(ids: $ids, limit: $limit) {

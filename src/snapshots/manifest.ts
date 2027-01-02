@@ -8,8 +8,10 @@ import {
   isNonNegativeSafeInteger,
   isPlainObject,
   isPositiveSafeInteger,
+  isSnapshotTimestamp,
   snapshotFileName,
 } from './format.ts';
+import { isAnimeProjection } from './types.ts';
 import type {
   AnimeProjection,
   AnimeSnapshotManifest,
@@ -68,9 +70,9 @@ export function serializeManifest(manifest: AnimeSnapshotManifest): string {
 
 /**
  * Разбор манифеста: битый JSON или неверная форма — `corrupt`; наш формат с
- * неподдерживаемой версией — `unsupported`. Записи должны идти строго по
- * возрастанию id — дубли и нарушение порядка дают `corrupt`. Валидный манифест
- * возвращается с замороженными полями и записями.
+ * неподдерживаемой версией или неизвестной проекцией — `unsupported`. Записи
+ * должны идти строго по возрастанию id — дубли и нарушение порядка дают
+ * `corrupt`. Валидный манифест возвращается с замороженными полями и записями.
  */
 export function parseManifest(text: string): ParseManifestResult {
   let parsed: unknown;
@@ -89,11 +91,16 @@ export function parseManifest(text: string): ParseManifestResult {
   const generator = parsed['generator'];
   const projection = parsed['projection'];
   const rawEntries = parsed['entries'];
-  if (typeof generatedAt !== 'string' || typeof generator !== 'string') {
+  if (!isSnapshotTimestamp(generatedAt) || typeof generator !== 'string') {
     return { ok: false, reason: 'corrupt' };
   }
-  if (projection !== 'card' && projection !== 'details') {
+  if (typeof projection !== 'string') {
     return { ok: false, reason: 'corrupt' };
+  }
+  // Манифест нашего формата с неизвестной проекцией записан другой версией клиента —
+  // перезаписывать папку нельзя.
+  if (!isAnimeProjection(projection)) {
+    return { ok: false, reason: 'unsupported' };
   }
   if (!Array.isArray(rawEntries)) {
     return { ok: false, reason: 'corrupt' };
@@ -138,7 +145,7 @@ function parseManifestEntry(raw: unknown): AnimeSnapshotManifestEntry | undefine
   if (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256)) {
     return undefined;
   }
-  if (!isNonNegativeSafeInteger(bytes) || typeof fetchedAt !== 'string') {
+  if (!isNonNegativeSafeInteger(bytes) || !isSnapshotTimestamp(fetchedAt)) {
     return undefined;
   }
   return Object.freeze({ id, file, sha256, bytes, fetchedAt });

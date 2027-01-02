@@ -9,6 +9,7 @@ import type { RequestOptions } from '../../src/types.ts';
 import {
   animesOrderedById,
   animeByIds,
+  animeCharacters,
   animeDetails,
   charactersByIds,
   currentUser,
@@ -108,6 +109,17 @@ test('U29: animeDetails chunks 12 ids into 10 and 2', async () => {
   const { requester, calls } = stubRequester([{ animes: [] }, { animes: [] }]);
   const ids = Array.from({ length: 12 }, (_, index) => index + 1);
   const result = await animeDetails(requester, ids);
+  assert.deepEqual(result.items, []);
+  assert.deepEqual(result.missing, ids.map(String));
+  assert.equal(calls.length, 2);
+  assert.equal((calls[0]?.variables as { ids: string }).ids, '1,2,3,4,5,6,7,8,9,10');
+  assert.equal((calls[1]?.variables as { ids: string }).ids, '11,12');
+});
+
+test('U29: animeCharacters chunks 12 ids into 10 and 2', async () => {
+  const { requester, calls } = stubRequester([{ animes: [] }, { animes: [] }]);
+  const ids = Array.from({ length: 12 }, (_, index) => index + 1);
+  const result = await animeCharacters(requester, ids);
   assert.deepEqual(result.items, []);
   assert.deepEqual(result.missing, ids.map(String));
   assert.equal(calls.length, 2);

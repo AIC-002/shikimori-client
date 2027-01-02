@@ -26,6 +26,7 @@ import {
 import type { ShikimoriLogger } from '../../src/observability.ts';
 import { noopLogger } from '../../src/observability.ts';
 import {
+  ANIME_SNAPSHOT_FILE_MAX_BYTES,
   ANIME_SNAPSHOT_FORMAT,
   ANIME_SNAPSHOT_FORMAT_VERSION,
   serializeSnapshot,
@@ -175,6 +176,25 @@ function networkFailure(): ShikimoriNetworkError {
   });
 }
 
+function animeCharactersItem(id: string | number): Record<string, unknown> {
+  return {
+    id: String(id),
+    characterRoles: [
+      {
+        id: String(Number(id) * 10 + 1),
+        rolesEn: ['Main'],
+        character: {
+          id: '30',
+          name: 'Gon Freecss',
+          russian: 'Гон Фрикс',
+          url: 'https://shikimori.one/characters/30',
+          poster: { mainUrl: 'https://img.shikiimg.com/x.webp' },
+        },
+      },
+    ],
+  };
+}
+
 function graphqlFailure(): ShikimoriGraphQLError {
   // без hint 'result_budget_exceeded': такой hint byIds гасит собственным
   // делением чанка, до повтора по одному id в оркестраторе не доходит
@@ -264,6 +284,80 @@ test('Snapshots run: 60 id card — два чанка 50+10, проекция ca
       assert.equal(result.projection, 'card');
       assert.deepEqual(result.counts, {
         written: 60,
+        unchanged: 0,
+        failed: 0,
+        missing: 0,
+        skipped: 0,
+      });
+    },
+  );
+});
+
+test('Snapshots run: 11 id characters — чанки 10+1, запрос AnimeCharacters, файлы и манифест побайтово', async () => {
+  const ids = Array.from({ length: 11 }, (_, index) => index + 1);
+  const items = ids.map((id) => animeCharactersItem(id));
+  const byId = new Map(items.map((item) => [Number(item['id']), item]));
+  await withRun(
+    { behavior: respondWithItems(items) },
+    async ({ run, snapshotsDir, manifestPath, requests }) => {
+      const result = await run(ids, { projection: 'characters' });
+      assert.equal(requests.length, 2);
+      assert.deepEqual(requests[0]?.ids, ids.slice(0, 10).map(String));
+      assert.deepEqual(requests[1]?.ids, ['11']);
+      assert.ok(String(requests[0]?.document).trim().startsWith('query AnimeCharacters('));
+      assert.ok(String(requests[1]?.document).trim().startsWith('query AnimeCharacters('));
+
+      for (const id of ids) {
+        const expected = snapshotText(id, byId.get(id) as Record<string, unknown>, 'characters');
+        assert.equal(readFileSync(join(snapshotsDir, `${id}.shiki`), 'utf8'), expected);
+      }
+
+      const manifest = readManifestFile(manifestPath);
+      assert.equal(manifest.projection, 'characters');
+      assert.equal(manifest.count, 11);
+      assert.equal(result.projection, 'characters');
+      assert.deepEqual(result.counts, {
+        written: 11,
+        unchanged: 0,
+        failed: 0,
+        missing: 0,
+        skipped: 0,
+      });
+    },
+  );
+});
+
+test('Snapshots run: characters — бюджетная ошибка на чанке из 10 id делит его на два по 5', async () => {
+  const ids = Array.from({ length: 10 }, (_, index) => index + 1);
+  const items = ids.map((id) => animeCharactersItem(id));
+  const respond = respondWithItems(items);
+  const budgetError = new ShikimoriGraphQLError({
+    phase: 'execution',
+    errors: [{ message: 'result budget exceeded' }],
+    data: null,
+    hint: 'result_budget_exceeded',
+  });
+  await withRun(
+    {
+      behavior: (request, index) => {
+        if (index === 0) {
+          throw budgetError;
+        }
+        return respond(request);
+      },
+    },
+    async ({ run, requests }) => {
+      const result = await run(ids, { projection: 'characters' });
+      assert.deepEqual(
+        requests.map((request) => request.ids),
+        [ids.map(String), ids.slice(0, 5).map(String), ids.slice(5).map(String)],
+      );
+      assert.deepEqual(
+        result.entries.map((entry) => entry.status),
+        ids.map(() => 'written'),
+      );
+      assert.deepEqual(result.counts, {
+        written: 10,
         unchanged: 0,
         failed: 0,
         missing: 0,
@@ -818,6 +912,105 @@ test('Snapshots run: проекция манифеста другая — projec
   );
 });
 
+test('Snapshots run: несовпадение проекций details и characters — projection_mismatch в обе стороны', async () => {
+  const items = [animeCharactersItem(1)];
+  await withRun(
+    { behavior: respondWithItems(items) },
+    async ({ run, snapshotsDir, manifestPath, requests }) => {
+      mkdirSync(snapshotsDir, { recursive: true });
+      writeFileSync(
+        manifestPath,
+        serializeManifest(
+          createManifest({
+            generatedAt: FETCHED_AT_1,
+            generator: `shikimori-client/${version}`,
+            projection: 'details',
+            entries: [],
+          }),
+        ),
+      );
+      await assert.rejects(run([1], { projection: 'characters' }), (error: unknown) => {
+        assert.ok(error instanceof ShikimoriSnapshotError);
+        assert.equal(error.kind, 'projection_mismatch');
+        return true;
+      });
+      assert.equal(requests.length, 0);
+
+      writeFileSync(
+        manifestPath,
+        serializeManifest(
+          createManifest({
+            generatedAt: FETCHED_AT_1,
+            generator: `shikimori-client/${version}`,
+            projection: 'characters',
+            entries: [],
+          }),
+        ),
+      );
+      await assert.rejects(run([1], { projection: 'details' }), (error: unknown) => {
+        assert.ok(error instanceof ShikimoriSnapshotError);
+        assert.equal(error.kind, 'projection_mismatch');
+        return true;
+      });
+      assert.equal(requests.length, 0);
+    },
+  );
+});
+
+test('Snapshots run: папка без манифеста с образцом characters — прогон characters проходит', async () => {
+  const items = [animeCharactersItem(3), animeCharactersItem(7)];
+  const pastFetchedAt = '2026-12-25T00:00:00.000Z';
+  await withRun(
+    { behavior: respondWithItems(items) },
+    async ({ run, snapshotsDir, manifestPath }) => {
+      mkdirSync(snapshotsDir, { recursive: true });
+      writeFileSync(
+        join(snapshotsDir, '3.shiki'),
+        snapshotText(3, animeCharactersItem(3), 'characters', pastFetchedAt),
+      );
+      const result = await run([3, 7], { projection: 'characters' });
+      assert.equal(result.projection, 'characters');
+      assert.deepEqual(
+        result.entries.map((entry) => entry.status),
+        ['unchanged', 'written'],
+      );
+      assert.equal(readManifestFile(manifestPath).projection, 'characters');
+      assert.equal(
+        readFileSync(join(snapshotsDir, '7.shiki'), 'utf8'),
+        snapshotText(7, items[1] as Record<string, unknown>, 'characters'),
+      );
+    },
+  );
+});
+
+test('Snapshots run: папка без манифеста с образцом неизвестной проекции — manifest_unsupported до запросов', async () => {
+  const items = [animeCard(3)];
+  const pastFetchedAt = '2026-12-25T00:00:00.000Z';
+  await withRun({ behavior: respondWithItems(items) }, async ({ run, snapshotsDir, requests }) => {
+    mkdirSync(snapshotsDir, { recursive: true });
+    const planted = Buffer.from(
+      serializeSnapshot({
+        format: ANIME_SNAPSHOT_FORMAT,
+        formatVersion: ANIME_SNAPSHOT_FORMAT_VERSION,
+        id: 3,
+        projection: 'staff' as unknown as AnimeProjection,
+        fetchedAt: pastFetchedAt,
+        data: { id: '3', name: 'Staff' },
+      }),
+    );
+    const samplePath = join(snapshotsDir, '3.shiki');
+    writeFileSync(samplePath, planted);
+    await assert.rejects(run([3]), (error: unknown) => {
+      assert.ok(error instanceof ShikimoriSnapshotError);
+      assert.equal(error.kind, 'manifest_unsupported');
+      assert.equal(error.path, samplePath);
+      return true;
+    });
+    assert.equal(requests.length, 0);
+    assert.equal(readFileSync(samplePath).compare(planted), 0);
+  });
+});
+
 test('Snapshots run: образец с чужой проекцией — projection_mismatch; sample — младший id', async () => {
   const items = [animeCard(1)];
   await withRun({ behavior: respondWithItems(items) }, async ({ run, snapshotsDir, requests }) => {
@@ -974,6 +1167,7 @@ test('Snapshots run: чужие файлы и чужие расширения н
         ['5114.json', '{}'],
         ['abc.shiki', 'not a snapshot name'],
         ['09.shiki', 'leading zero is not an id'],
+        ['franchise-frieren.shiki', 'franchise file is not a title snapshot'],
       ];
       for (const [name, text] of foreign) {
         writeFileSync(join(snapshotsDir, name), text);
@@ -1106,6 +1300,77 @@ test('Snapshots run: подложенный глубоко вложенный ф
   );
 });
 
+test('Snapshots run: данные тайтла выше потолка размера — failed с format_limit/write, файл не записан', async () => {
+  const items = [
+    animeCard(1),
+    animeCard(2, { payload: 'x'.repeat(65 * 1024 * 1024) }),
+    animeCard(3),
+  ];
+  await withRun(
+    { behavior: respondWithItems(items) },
+    async ({ run, snapshotsDir, manifestPath }) => {
+      const result = await run([1, 2, 3]);
+      assert.deepEqual(
+        result.entries.map((entry) => entry.status),
+        ['written', 'failed', 'written'],
+      );
+      const failedEntry = result.entries[1];
+      assert.ok(failedEntry?.status === 'failed');
+      assert.ok(failedEntry.error instanceof ShikimoriSnapshotError);
+      assert.equal(failedEntry.error.kind, 'format_limit');
+      assert.equal(failedEntry.error.operation, 'write');
+      assert.equal(failedEntry.error.path, resolve(join(snapshotsDir, '2.shiki')));
+      assert.ok(!readdirSync(snapshotsDir).includes('2.shiki'));
+      assert.deepEqual(
+        readManifestFile(manifestPath).entries.map((entry) => entry.id),
+        [1, 3],
+      );
+    },
+  );
+});
+
+test('Snapshots run: граница потолка размера тайтла — ровно потолок written, +1 байт failed с format_limit/write', async () => {
+  const exactCard = (id: number, targetBytes: number): Record<string, unknown> => {
+    const base = animeCard(id, { payload: '' });
+    const baseBytes = Buffer.byteLength(snapshotText(id, base), 'utf8');
+    return animeCard(id, { payload: 'x'.repeat(targetBytes - baseBytes) });
+  };
+  const atLimit = exactCard(1, ANIME_SNAPSHOT_FILE_MAX_BYTES);
+  const overLimit = exactCard(2, ANIME_SNAPSHOT_FILE_MAX_BYTES + 1);
+  assert.equal(Buffer.byteLength(snapshotText(1, atLimit), 'utf8'), ANIME_SNAPSHOT_FILE_MAX_BYTES);
+  assert.equal(
+    Buffer.byteLength(snapshotText(2, overLimit), 'utf8'),
+    ANIME_SNAPSHOT_FILE_MAX_BYTES + 1,
+  );
+
+  await withRun(
+    { behavior: respondWithItems([atLimit, overLimit]) },
+    async ({ run, snapshotsDir, manifestPath }) => {
+      const result = await run([1, 2]);
+      assert.deepEqual(
+        result.entries.map((entry) => entry.status),
+        ['written', 'failed'],
+      );
+      const writtenEntry = result.entries[0];
+      assert.ok(writtenEntry?.status === 'written');
+      assert.equal(writtenEntry.bytes, ANIME_SNAPSHOT_FILE_MAX_BYTES);
+      assert.equal(statSync(join(snapshotsDir, '1.shiki')).size, ANIME_SNAPSHOT_FILE_MAX_BYTES);
+
+      const failedEntry = result.entries[1];
+      assert.ok(failedEntry?.status === 'failed');
+      assert.ok(failedEntry.error instanceof ShikimoriSnapshotError);
+      assert.equal(failedEntry.error.kind, 'format_limit');
+      assert.equal(failedEntry.error.operation, 'write');
+      assert.equal(failedEntry.error.path, resolve(join(snapshotsDir, '2.shiki')));
+      assert.ok(!readdirSync(snapshotsDir).includes('2.shiki'));
+      assert.deepEqual(
+        readManifestFile(manifestPath).entries.map((entry) => entry.id),
+        [1],
+      );
+    },
+  );
+});
+
 test('Snapshots run: глубоко вложенный ответ сервера — id failed с format_limit, соседи обработаны', async () => {
   const items = [animeCard(1), animeCard(2, { deep: nestedObjects(100) }), animeCard(3)];
   await withRun(
@@ -1200,6 +1465,53 @@ test('Snapshots run: существующий файл чужой версии �
           projection: 'details',
           fetchedAt: FETCHED_AT_1,
           data: { id: '2', future: true },
+        }),
+      );
+      writeFileSync(join(snapshotsDir, '2.shiki'), planted);
+      const result = await run([1, 2, 3]);
+      assert.deepEqual(
+        result.entries.map((entry) => entry.status),
+        ['written', 'failed', 'written'],
+      );
+      const failedEntry = result.entries[1];
+      assert.ok(failedEntry?.status === 'failed');
+      assert.ok(failedEntry.error instanceof ShikimoriSnapshotError);
+      assert.equal(failedEntry.error.kind, 'manifest_unsupported');
+      assert.equal(failedEntry.error.path, join(snapshotsDir, '2.shiki'));
+      assert.equal(readFileSync(join(snapshotsDir, '2.shiki')).compare(planted), 0);
+      assert.deepEqual(
+        readManifestFile(manifestPath).entries.map((entry) => entry.id),
+        [1, 3],
+      );
+    },
+  );
+});
+
+test('Snapshots run: существующий файл неизвестной проекции — failed с manifest_unsupported, файл не тронут', async () => {
+  const items = [animeCard(1), animeCard(2), animeCard(3)];
+  await withRun(
+    { behavior: respondWithItems(items) },
+    async ({ run, snapshotsDir, manifestPath }) => {
+      mkdirSync(snapshotsDir, { recursive: true });
+      writeFileSync(
+        manifestPath,
+        serializeManifest(
+          createManifest({
+            generatedAt: FETCHED_AT_1,
+            generator: `shikimori-client/${version}`,
+            projection: 'details',
+            entries: [],
+          }),
+        ),
+      );
+      const planted = Buffer.from(
+        serializeSnapshot({
+          format: ANIME_SNAPSHOT_FORMAT,
+          formatVersion: ANIME_SNAPSHOT_FORMAT_VERSION,
+          id: 2,
+          projection: 'staff' as unknown as AnimeProjection,
+          fetchedAt: FETCHED_AT_1,
+          data: { id: '2', name: 'Staff' },
         }),
       );
       writeFileSync(join(snapshotsDir, '2.shiki'), planted);

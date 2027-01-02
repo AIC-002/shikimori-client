@@ -69,6 +69,8 @@ export function wrapFs(base: SnapshotFs, inject?: FsInject): { fs: SnapshotFs; c
 }
 
 export interface FakeSnapshotRequest {
+  readonly document: unknown;
+  readonly variables: Readonly<Record<string, unknown>>;
   readonly ids: readonly string[];
   readonly options: RequestOptions | undefined;
 }
@@ -101,11 +103,15 @@ export function fakeRequester(behavior: (request: FakeSnapshotRequest, index: nu
   const requests: FakeSnapshotRequest[] = [];
   const requester: Requester = {
     request(document, variables, options) {
-      void document;
       const index = requests.length;
       const rawIds = (variables as { ids?: unknown }).ids;
       const ids = typeof rawIds === 'string' ? rawIds.split(',') : [];
-      const request: FakeSnapshotRequest = { ids, options };
+      const request: FakeSnapshotRequest = {
+        document,
+        variables: variables as Record<string, unknown>,
+        ids,
+        options,
+      };
       requests.push(request);
       return Promise.resolve(behavior(request, index)).then((value) => value as never);
     },

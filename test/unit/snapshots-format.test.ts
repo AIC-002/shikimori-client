@@ -5,14 +5,23 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  ANIME_SNAPSHOT_FILE_MAX_BYTES,
   ANIME_SNAPSHOT_FORMAT,
   ANIME_SNAPSHOT_FORMAT_VERSION,
   ANIME_SNAPSHOT_MANIFEST_FORMAT,
   ANIME_SNAPSHOT_MAX_DEPTH,
+  FRANCHISE_SNAPSHOT_FORMAT,
+  FRANCHISE_SNAPSHOT_FORMAT_VERSION,
+  assertSnapshotSize,
   canonicalJson,
+  franchiseSnapshotFileName,
+  parseFranchiseSnapshot,
+  parseFranchiseSnapshotFileName,
   parseSnapshot,
   parseSnapshotFileName,
+  sameFranchiseSnapshot,
   sameSnapshot,
+  serializeFranchiseSnapshot,
   serializeSnapshot,
   sha256Hex,
   snapshotFileName,
@@ -23,6 +32,7 @@ import type {
   AnimeProjection,
   AnimeSnapshotEnvelope,
   AnimeSnapshotManifestEntry,
+  FranchiseSnapshotEnvelope,
 } from '../../src/snapshots/types.ts';
 
 const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/snapshots/', import.meta.url));
@@ -32,6 +42,8 @@ const FIXTURE_SNAPSHOT_1_SHA256 =
   '696384aa9928ff671ab5f2199eae5976ea5d87b4f668cb732e182fb65a777c3c';
 const FIXTURE_SNAPSHOT_SHA256 = 'cba6b30d1060b2708cf61ca4143085cc82b69896c2dde3b71ee030224b97b304';
 const FIXTURE_MANIFEST_SHA256 = 'c2cce25c5f26c949a4ac815f0f61cd42dbfa73a7a26c9c29ddf7573f025d5c95';
+const FIXTURE_FRANCHISE_SHA256 = '7804e09179e3c27e608eb7b825a6520180d022b6a8185b8752314bc501ab291e';
+const FIXTURE_FRANCHISE_BYTES = 1437;
 
 const BASE_ENVELOPE = {
   format: ANIME_SNAPSHOT_FORMAT,
@@ -134,8 +146,6 @@ test('Snapshots: parseSnapshot возвращает corrupt на битом ил
     envelopeText({ id: -7 }),
     envelopeText({ id: 7.5 }),
     envelopeText({ id: '5114' }),
-    envelopeText({ projection: 'cardx' }),
-    envelopeText({ projection: 'Details' }),
     envelopeText({ projection: 2 }),
     envelopeText({ fetchedAt: 5 }),
     envelopeText({ fetchedAt: null }),
@@ -185,7 +195,7 @@ test('Snapshots: parseSnapshot возвращает corrupt на битом ил
   }
 });
 
-test('Snapshots: parseSnapshot возвращает unsupported при другой версии формата', () => {
+test('Snapshots: parseSnapshot возвращает unsupported при другой версии формата или неизвестной проекции', () => {
   const unsupported: readonly string[] = [
     envelopeText({ formatVersion: 0 }),
     envelopeText({ formatVersion: -1 }),
@@ -193,6 +203,8 @@ test('Snapshots: parseSnapshot возвращает unsupported при друг�
     envelopeText({ formatVersion: 2 }),
     envelopeText({ formatVersion: 99 }),
     envelopeText({ formatVersion: '1' }),
+    envelopeText({ projection: 'cardx' }),
+    envelopeText({ projection: 'Details' }),
     JSON.stringify({
       format: ANIME_SNAPSHOT_FORMAT,
       id: 5114,
@@ -204,6 +216,35 @@ test('Snapshots: parseSnapshot возвращает unsupported при друг�
   for (const text of unsupported) {
     assert.deepEqual(parseSnapshot(text), { ok: false, reason: 'unsupported' }, `for: ${text}`);
   }
+});
+
+test('Snapshots: parseSnapshot восстанавливает конверт projection characters (round-trip)', () => {
+  const envelope: AnimeSnapshotEnvelope = {
+    ...ENVELOPE,
+    projection: 'characters',
+    data: {
+      id: '5114',
+      characterRoles: [
+        {
+          id: '1',
+          rolesEn: ['Main'],
+          character: {
+            id: '30',
+            name: 'Gon Freecss',
+            russian: 'Гон Фрикс',
+            url: 'https://shikimori.one/characters/30',
+            poster: { mainUrl: 'https://img.shikiimg.com/x.webp' },
+          },
+        },
+      ],
+    },
+  };
+  const text = serializeSnapshot(envelope);
+  const parsed = parseSnapshot(text);
+  assert.ok(parsed.ok);
+  assert.equal(parsed.envelope.projection, 'characters');
+  assert.deepEqual(parsed.envelope, envelope);
+  assert.equal(serializeSnapshot(parsed.envelope), text);
 });
 
 test('Snapshots: sameSnapshot игнорирует fetchedAt и ловит изменения', () => {
@@ -347,4 +388,280 @@ test('Snapshots: золотой манифест побайтово совпад
   const fixture = readFileSync(join(FIXTURES_DIR, 'manifest.json'));
   assert.ok(Buffer.from(serializeManifest(manifest), 'utf8').equals(fixture));
   assert.equal(sha256Hex(fixture), FIXTURE_MANIFEST_SHA256);
+});
+
+const FRANCHISE_ENVELOPE: FranchiseSnapshotEnvelope = {
+  format: FRANCHISE_SNAPSHOT_FORMAT,
+  formatVersion: FRANCHISE_SNAPSHOT_FORMAT_VERSION,
+  franchise: 'frieren',
+  censored: null,
+  fetchedAt: '2027-01-01T12:00:00.000Z',
+  data: {
+    animes: [
+      { id: '1', name: 'Sousou no Frieren', russian: 'Провожающая в последний путь Фрирен' },
+      { id: '2', name: 'Sousou no Frieren 2nd Season', russian: null },
+    ],
+  },
+};
+
+function franchiseText(patch: Record<string, unknown>): string {
+  return `${JSON.stringify({ ...FRANCHISE_ENVELOPE, ...patch })}\n`;
+}
+
+test('Snapshots: имена файлов франшизы — прямая и обратная конвертация', () => {
+  assert.equal(franchiseSnapshotFileName('frieren'), 'franchise-frieren.shiki');
+  assert.equal(franchiseSnapshotFileName('a1_b2'), 'franchise-a1_b2.shiki');
+  assert.equal(parseFranchiseSnapshotFileName('franchise-frieren.shiki'), 'frieren');
+  assert.equal(parseFranchiseSnapshotFileName('franchise-a1_b2.shiki'), 'a1_b2');
+  assert.equal(parseFranchiseSnapshotFileName(`franchise-${'a'.repeat(64)}.shiki`), 'a'.repeat(64));
+  assert.equal(parseFranchiseSnapshotFileName('5114.shiki'), undefined);
+  assert.equal(parseFranchiseSnapshotFileName('franchise-.shiki'), undefined);
+  assert.equal(parseFranchiseSnapshotFileName('franchise-Foo.shiki'), undefined);
+  assert.equal(parseFranchiseSnapshotFileName('franchise-a.b.shiki'), undefined);
+  assert.equal(parseFranchiseSnapshotFileName(`franchise-${'a'.repeat(65)}.shiki`), undefined);
+  assert.equal(parseFranchiseSnapshotFileName('franchise-frieren.json'), undefined);
+  assert.equal(parseFranchiseSnapshotFileName('franchise-frieren.shiki.bak'), undefined);
+  assert.equal(parseFranchiseSnapshotFileName('franky-frieren.shiki'), undefined);
+  // имя файла франшизы не путается с именем снапшота тайтла
+  assert.equal(parseSnapshotFileName('franchise-frieren.shiki'), undefined);
+});
+
+test('Snapshots: parseFranchiseSnapshot восстанавливает конверт (round-trip)', () => {
+  const text = serializeFranchiseSnapshot(FRANCHISE_ENVELOPE);
+  const parsed = parseFranchiseSnapshot(text);
+  assert.ok(parsed.ok);
+  // заморозка shallow: сам конверт заморожен, data.animes — нет
+  assert.equal(Object.isFrozen(parsed.envelope), true);
+  assert.equal(Object.isFrozen(parsed.envelope.data.animes), false);
+  assert.deepEqual(parsed.envelope, FRANCHISE_ENVELOPE);
+  assert.equal(serializeFranchiseSnapshot(parsed.envelope), text);
+  assert.ok(text.endsWith('\n'));
+  assert.ok(!text.endsWith('\n\n'));
+});
+
+test('Snapshots: parseFranchiseSnapshot возвращает corrupt на битом или чужом файле', () => {
+  const corrupt: readonly string[] = [
+    'not json at all',
+    '{"format":"shikimori-franchise-snapshot"',
+    '42',
+    'null',
+    '[]',
+    // чужой format — corrupt даже при нашей formatVersion
+    franchiseText({ format: 'shikimori-franchise-snapshot-x' }),
+    franchiseText({ format: ANIME_SNAPSHOT_FORMAT }),
+    franchiseText({ franchise: 'Frieren' }),
+    franchiseText({ franchise: 'fri-en' }),
+    franchiseText({ franchise: 42 }),
+    franchiseText({ censored: 'false' }),
+    franchiseText({ censored: 0 }),
+    franchiseText({ fetchedAt: 5 }),
+    franchiseText({ fetchedAt: null }),
+    franchiseText({ data: null }),
+    franchiseText({ data: [1, 2] }),
+    franchiseText({ data: 'object' }),
+    franchiseText({ data: { animes: 'list' } }),
+    franchiseText({ data: { animes: { 0: 'x' } } }),
+    franchiseText({ data: {} }),
+    // отсутствие обязательных полей конверта
+    JSON.stringify({
+      formatVersion: 1,
+      franchise: 'frieren',
+      censored: null,
+      fetchedAt: '2027-01-01T12:00:00.000Z',
+      data: { animes: [] },
+    }),
+    JSON.stringify({
+      format: FRANCHISE_SNAPSHOT_FORMAT,
+      formatVersion: 1,
+      censored: null,
+      fetchedAt: '2027-01-01T12:00:00.000Z',
+      data: { animes: [] },
+    }),
+    JSON.stringify({
+      format: FRANCHISE_SNAPSHOT_FORMAT,
+      formatVersion: 1,
+      franchise: 'frieren',
+      fetchedAt: '2027-01-01T12:00:00.000Z',
+      data: { animes: [] },
+    }),
+    JSON.stringify({
+      format: FRANCHISE_SNAPSHOT_FORMAT,
+      formatVersion: 1,
+      franchise: 'frieren',
+      censored: null,
+      data: { animes: [] },
+    }),
+    JSON.stringify({
+      format: FRANCHISE_SNAPSHOT_FORMAT,
+      formatVersion: 1,
+      franchise: 'frieren',
+      censored: null,
+      fetchedAt: '2027-01-01T12:00:00.000Z',
+    }),
+  ];
+  for (const text of corrupt) {
+    assert.deepEqual(
+      parseFranchiseSnapshot(text),
+      { ok: false, reason: 'corrupt' },
+      `for: ${text}`,
+    );
+  }
+});
+
+test('Snapshots: parseFranchiseSnapshot возвращает unsupported при другой версии формата', () => {
+  const unsupported: readonly string[] = [
+    franchiseText({ formatVersion: 0 }),
+    franchiseText({ formatVersion: -1 }),
+    franchiseText({ formatVersion: 1.5 }),
+    franchiseText({ formatVersion: 2 }),
+    franchiseText({ formatVersion: 99 }),
+    franchiseText({ formatVersion: '1' }),
+    JSON.stringify({
+      format: FRANCHISE_SNAPSHOT_FORMAT,
+      franchise: 'frieren',
+      censored: null,
+      fetchedAt: '2027-01-01T12:00:00.000Z',
+      data: { animes: [] },
+    }),
+  ];
+  for (const text of unsupported) {
+    assert.deepEqual(
+      parseFranchiseSnapshot(text),
+      { ok: false, reason: 'unsupported' },
+      `for: ${text}`,
+    );
+  }
+});
+
+test('Snapshots: нестандартные метки fetchedAt — corrupt у снапшота и франшизы', () => {
+  const bad: readonly string[] = [
+    '',
+    '2027-01-01',
+    '2027-01-01T12:00:00Z',
+    '2027-01-01T12:00:00.000Z\n',
+    'x'.repeat(100_000),
+  ];
+  for (const stamp of bad) {
+    const label = `for: ${stamp.slice(0, 24)}`;
+    assert.deepEqual(
+      parseSnapshot(envelopeText({ fetchedAt: stamp })),
+      { ok: false, reason: 'corrupt' },
+      label,
+    );
+    assert.deepEqual(
+      parseFranchiseSnapshot(franchiseText({ fetchedAt: stamp })),
+      { ok: false, reason: 'corrupt' },
+      label,
+    );
+  }
+  // каноническая форма проходит
+  assert.ok(parseSnapshot(envelopeText({ fetchedAt: '2027-01-01T12:00:00.000Z' })).ok);
+  assert.ok(parseFranchiseSnapshot(franchiseText({ fetchedAt: '2027-01-01T12:00:00.000Z' })).ok);
+});
+
+test('Snapshots: sameFranchiseSnapshot игнорирует fetchedAt и ловит изменения', () => {
+  const a = FRANCHISE_ENVELOPE;
+  assert.equal(sameFranchiseSnapshot(a, { ...a, fetchedAt: '2028-05-05T00:00:00.000Z' }), true);
+  // порядок ключей data не важен
+  assert.equal(
+    sameFranchiseSnapshot(a, {
+      ...a,
+      data: {
+        animes: [
+          { russian: 'Провожающая в последний путь Фрирен', name: 'Sousou no Frieren', id: '1' },
+          { russian: null, name: 'Sousou no Frieren 2nd Season', id: '2' },
+        ],
+      },
+    }),
+    true,
+  );
+  assert.equal(sameFranchiseSnapshot(a, { ...a, franchise: 'frieren_2' }), false);
+  assert.equal(sameFranchiseSnapshot(a, { ...a, censored: false }), false);
+  assert.equal(sameFranchiseSnapshot(a, { ...a, censored: true }), false);
+  assert.equal(sameFranchiseSnapshot(a, { ...a, formatVersion: 2 }), false);
+  // порядок участников важен
+  assert.equal(
+    sameFranchiseSnapshot(a, {
+      ...a,
+      data: { animes: [...a.data.animes].reverse() },
+    }),
+    false,
+  );
+  // содержимое участника важно
+  assert.equal(
+    sameFranchiseSnapshot(a, {
+      ...a,
+      data: {
+        animes: [
+          { id: '1', name: 'Sousou no Frieren', russian: 'Другое название' },
+          { id: '2', name: 'Sousou no Frieren 2nd Season', russian: null },
+        ],
+      },
+    }),
+    false,
+  );
+});
+
+test('Snapshots: золотой файл франшизы побайтово совпадает с фикстурой', () => {
+  const envelope = JSON.parse(
+    readFileSync(join(FIXTURES_DIR, 'franchise-frieren.input.json'), 'utf8'),
+  ) as FranchiseSnapshotEnvelope;
+  const fixture = readFileSync(join(FIXTURES_DIR, 'franchise-frieren.shiki'));
+  assert.ok(Buffer.from(serializeFranchiseSnapshot(envelope), 'utf8').equals(fixture));
+  assert.equal(sha256Hex(fixture), FIXTURE_FRANCHISE_SHA256);
+  assert.equal(fixture.length, FIXTURE_FRANCHISE_BYTES);
+
+  const parsed = parseFranchiseSnapshot(fixture.toString('utf8'));
+  assert.ok(parsed.ok);
+  assert.deepEqual(parsed.envelope, envelope);
+  assert.equal(serializeFranchiseSnapshot(parsed.envelope), fixture.toString('utf8'));
+});
+
+test('Snapshots: assertSnapshotSize пропускает ровно потолок и отказывает на +1 байте', () => {
+  const exact = 'x'.repeat(ANIME_SNAPSHOT_FILE_MAX_BYTES);
+  assert.equal(Buffer.byteLength(exact, 'utf8'), ANIME_SNAPSHOT_FILE_MAX_BYTES);
+  assert.doesNotThrow(() => {
+    assertSnapshotSize(exact, 'limit.shiki');
+  });
+
+  const overOne = `${exact}x`;
+  assert.equal(Buffer.byteLength(overOne, 'utf8'), ANIME_SNAPSHOT_FILE_MAX_BYTES + 1);
+  assert.throws(
+    () => {
+      assertSnapshotSize(overOne, 'limit.shiki');
+    },
+    (error: unknown) => {
+      assert.ok(error instanceof ShikimoriSnapshotError);
+      assert.equal(error.kind, 'format_limit');
+      assert.equal(error.operation, 'write');
+      assert.equal(error.path, 'limit.shiki');
+      return true;
+    },
+  );
+});
+
+test('Snapshots: assertSnapshotSize считает байты UTF-8, а не String.length', () => {
+  const half = ANIME_SNAPSHOT_FILE_MAX_BYTES / 2;
+  const exactMultiByte = 'я'.repeat(half);
+  assert.equal(exactMultiByte.length, half);
+  assert.equal(Buffer.byteLength(exactMultiByte, 'utf8'), ANIME_SNAPSHOT_FILE_MAX_BYTES);
+  assert.doesNotThrow(() => {
+    assertSnapshotSize(exactMultiByte, 'franchise-frieren.shiki');
+  });
+
+  const overMultiByte = `${exactMultiByte}x`;
+  assert.ok(overMultiByte.length < ANIME_SNAPSHOT_FILE_MAX_BYTES);
+  assert.equal(Buffer.byteLength(overMultiByte, 'utf8'), ANIME_SNAPSHOT_FILE_MAX_BYTES + 1);
+  assert.throws(
+    () => {
+      assertSnapshotSize(overMultiByte, 'franchise-frieren.shiki');
+    },
+    (error: unknown) => {
+      assert.ok(error instanceof ShikimoriSnapshotError);
+      assert.equal(error.kind, 'format_limit');
+      assert.equal(error.operation, 'write');
+      assert.equal(error.path, 'franchise-frieren.shiki');
+      return true;
+    },
+  );
 });

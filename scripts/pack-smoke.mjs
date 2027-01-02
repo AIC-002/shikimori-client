@@ -210,18 +210,19 @@ function main() {
           "import { SHIKIMORI_SCOPES, ShikimoriOAuth } from 'shikimori-client/oauth';\n" +
           "import { AnimeByIdsDocument } from 'shikimori-client/operations';\n" +
           "import { SHIKIMORI_SCALARS } from 'shikimori-client/schema';\n" +
-          "import { ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION } from 'shikimori-client/snapshots';\n" +
+          "import { ANIME_PROJECTIONS, ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION, FRANCHISE_SNAPSHOT_FORMAT } from 'shikimori-client/snapshots';\n" +
           'console.log(version);\n' +
           'console.log(SHIKIMORI_SCOPES.topics, typeof ShikimoriOAuth);\n' +
           'console.log(AnimeByIdsDocument instanceof String, Object.keys(SHIKIMORI_SCALARS).length);\n' +
-          'console.log(ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION);\n',
+          "console.log(ANIME_PROJECTIONS.join(','), FRANCHISE_SNAPSHOT_FORMAT, ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION);\n",
       },
       tarball,
     );
     const esmRun = spawnSync(process.execPath, ['index.js'], { cwd: esmProject, encoding: 'utf8' });
     mustSucceed('node index.js (esm)', esmRun, esmProject);
     if (
-      (esmRun.stdout ?? '').trim() !== `${packageJson.version}\ntopics function\ntrue 13\n.shiki 1`
+      (esmRun.stdout ?? '').trim() !==
+      `${packageJson.version}\ntopics function\ntrue 13\ncard,details,characters shikimori-franchise-snapshot .shiki 1`
     ) {
       throw new Error(`esm consumer printed unexpected output: ${String(esmRun.stdout)}`);
     }
@@ -243,13 +244,13 @@ function main() {
           "const { SHIKIMORI_SCOPES, ShikimoriOAuth } = require('shikimori-client/oauth');\n" +
           "const { AnimeByIdsDocument } = require('shikimori-client/operations');\n" +
           "const { SHIKIMORI_SCALARS } = require('shikimori-client/schema');\n" +
-          "const { ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION } = require('shikimori-client/snapshots');\n" +
+          "const { ANIME_PROJECTIONS, ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION, FRANCHISE_SNAPSHOT_FORMAT } = require('shikimori-client/snapshots');\n" +
           "const sdlPath = require.resolve('shikimori-client/shikimori.schema.graphql');\n" +
           'console.log(version);\n' +
           'console.log(SHIKIMORI_SCOPES.topics, typeof ShikimoriOAuth);\n' +
           'console.log(AnimeByIdsDocument instanceof String, Object.keys(SHIKIMORI_SCALARS).length);\n' +
           'console.log(typeof sdlPath);\n' +
-          'console.log(ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION);\n',
+          "console.log(ANIME_PROJECTIONS.join(','), FRANCHISE_SNAPSHOT_FORMAT, ANIME_SNAPSHOT_EXTENSION, ANIME_SNAPSHOT_FORMAT_VERSION);\n",
       },
       tarball,
     );
@@ -260,7 +261,7 @@ function main() {
     mustSucceed('node index.cjs (cjs)', cjsRun, cjsProject);
     if (
       (cjsRun.stdout ?? '').trim() !==
-      `${packageJson.version}\ntopics function\ntrue 13\nstring\n.shiki 1`
+      `${packageJson.version}\ntopics function\ntrue 13\nstring\ncard,details,characters shikimori-franchise-snapshot .shiki 1`
     ) {
       throw new Error(`cjs consumer printed unexpected output: ${String(cjsRun.stdout)}`);
     }
