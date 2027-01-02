@@ -220,6 +220,8 @@ test('Contract snapshots: отмена удержанного ответа — �
       dir: snapshotsDir,
       signal: controller.signal,
     });
+    // ранний отказ прогона ждёт своей проверки, а не unhandledRejection раннера
+    void pending.catch(() => undefined);
     // запрос второго чанка стоит в интервале планировщика: едет только по тикам
     await tickUntil(
       timers,
