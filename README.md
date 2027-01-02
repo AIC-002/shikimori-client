@@ -22,11 +22,13 @@ Shikimori ограничивает частоту по IP — до 5 запро�
   peer `graphql`), документы из вашей кодогенерации ([docs/codegen.md](./docs/codegen.md));
 - пагинация `paginate()` и батч-загрузка по id `byIds()`
   ([docs/helpers.md](./docs/helpers.md));
-- 11 встроенных операций с типами и функциями-обёртками
+- 12 встроенных операций с типами и функциями-обёртками
   ([docs/operations.md](./docs/operations.md));
-- снапшоты: экспорт каталога аниме в папку — один файл на тайтл (`<id>.shiki`) и манифест
-  с контрольными суммами, идемпотентные повторные прогоны, архив папки в
-  детерминированный `.tar.gz` ([docs/snapshots.md](./docs/snapshots.md));
+- снапшоты: экспорт каталога аниме в папку в проекциях `card`, `details` и `characters`
+  (роли персонажей без описаний) — один файл на тайтл (`<id>.shiki`) и манифест с
+  контрольными суммами, выгрузка состава франшизы одним файлом (`franchise-<slug>.shiki`),
+  идемпотентные повторные прогоны, архив папки в детерминированный `.tar.gz`
+  ([docs/snapshots.md](./docs/snapshots.md));
 - OAuth 2.0 с PKCE: обмен кода, обновление и отзыв токена
   ([docs/oauth.md](./docs/oauth.md));
 - снимок SDL и полные типы схемы публикуются с пакетом
@@ -163,7 +165,7 @@ const client = new ShikimoriClient({
 
 ## Встроенные операции
 
-Подпуть `shikimori-client/operations` — 11 готовых запросов с типами (`XxxDocument`,
+Подпуть `shikimori-client/operations` — 12 готовых запросов с типами (`XxxDocument`,
 `XxxQuery`, `XxxQueryVariables`) и функции-обёртки над `request()`, `paginate()` и
 `byIds()`. Частые сценарии уже решены: приватные операции сами требуют токен, пагинация
 каталога зафиксирована по возрастанию `id` (без стабильного порядка итерация по страницам
@@ -196,11 +198,18 @@ for await (const page of animesOrderedById(client, { status: 'ongoing' })) {
 ```ts
 const result = await client.snapshots.anime([1, 5114], {
   dir: 'snapshots/anime', // создаётся рекурсивно
-  projection: 'details', // 'card' — лёгкие карточки, 'details' — полные
+  projection: 'details', // 'card' | 'details' | 'characters'
 });
 
 result.counts; // { written: 2, unchanged: 0, failed: 0, missing: 0, skipped: 0 }
 ```
+
+Доступны три проекции: `'card'` (лёгкие карточки), `'details'` (полные карточки, по
+умолчанию) и `'characters'` (роли персонажей без описаний и `rolesRu`, чанки по 10 id).
+
+Метод `client.snapshots.franchise(slug, options)` выгружает всех участников франшизы в
+один файл `franchise-<slug>.shiki` (вне `manifest.json`, карточки `AnimesOrderedById`
+страницами по 50); архив включает файлы франшиз после файлов тайтлов.
 
 В конце прогона папку можно сразу упаковать — опция `archive: true` (или путь строкой);
 `client.snapshots.archive(dir)` упаковывает готовую папку повторно, без запросов к
@@ -237,8 +246,9 @@ result.counts; // { written: 2, unchanged: 0, failed: 0, missing: 0, skipped: 0 
 - [docs/operations.md](./docs/operations.md) — встроенные операции и обёртки;
 - [docs/helpers.md](./docs/helpers.md) — `paginate()`, `byIds()`, скаляры-списки;
 - [docs/snapshots.md](./docs/snapshots.md) — снапшоты аниме: прогон
-  `client.snapshots.anime()`, форматы файлов `<id>.shiki` и `manifest.json`,
-  идентификаторы, идемпотентность;
+  `client.snapshots.anime()`, файл франшизы `client.snapshots.franchise()`, форматы
+  файлов `<id>.shiki`, `manifest.json` и `franchise-<slug>.shiki`, идентификаторы,
+  идемпотентность;
 - [docs/codegen.md](./docs/codegen.md) — кодогенерация в репозитории и в проекте
   потребителя;
 - [docs/schema.md](./docs/schema.md) — карта скаляров `SHIKIMORI_SCALARS` и типы схемы;

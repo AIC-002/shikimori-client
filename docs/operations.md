@@ -1,6 +1,6 @@
 # Встроенные операции
 
-Справочник по подпутию `shikimori-client/operations` (стадия 5, §5.11): 11 встроенных
+Справочник по подпутию `shikimori-client/operations` (стадия 5, §5.11): 12 встроенных
 документов, сгенерированные типы и функции-обёртки над `request()` / `paginate()` /
 `byIds()`. Написан по коду `src/public/operations.ts`, документов `src/operations/*.graphql`
 и сгенерированного `src/generated/graphql.ts`; примеры и поведение сверены с
@@ -23,6 +23,7 @@ import type { AnimeByIdsQuery, AnimeCard, UserRateItem } from 'shikimori-client/
 | Операция            | Файл                           | Переменные документа (дефолты)                                                                                                                                                                                                                 | Auth         | Ограничение                                            |
 | ------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------ |
 | `AnimeByIds`        | `anime-by-ids.graphql`         | `$ids: String!`, `$limit = 50`                                                                                                                                                                                                                 | auto         | Карточная проекция (≤ 10 полей)                        |
+| `AnimeCharacters`   | `anime-characters.graphql`     | `$ids: String!`, `$limit = 10`                                                                                                                                                                                                                 | auto         | Роли персонажей без описаний; обёртка режет по 10 id   |
 | `AnimeDetails`      | `anime-details.graphql`        | `$ids: String!`, `$limit = 10`                                                                                                                                                                                                                 | auto         | «Тяжёлые» поля; обёртка режет по 10 id                 |
 | `AnimesOrderedById` | `animes-ordered-by-id.graphql` | `$page = 1`, `$limit = 50`, `$order: OrderEnum = id` + фильтры каталога (`kind`, `status`, `season`, `score`, `malScore`, `duration`, `rating`, `origin`, `genre`, `studio`, `franchise`, `censored`, `mylist`, `ids`, `excludeIds`, `search`) | auto         | Карточная проекция; `order` зафиксирован               |
 | `CharactersByIds`   | `characters-by-ids.graphql`    | `$ids: String!`; `limit: 50` литералом в документе                                                                                                                                                                                             | auto         | —                                                      |
@@ -52,19 +53,20 @@ import type { AnimeByIdsQuery, AnimeCard, UserRateItem } from 'shikimori-client/
 Первый аргумент каждой обёртки — `Requester` (минимальная поверхность `request()`;
 `ShikimoriClient` подходит структурно — типовой тест передаёт его напрямую).
 
-| Функция             | Сигнатура                                                                                                                     | Возвращает                            |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `genres`            | `(requester, variables: GenresQueryVariables, options?: RequestOptions)`                                                      | `Promise<GenresQuery>`                |
-| `currentUser`       | `(requester, options?: RequestOptions)`                                                                                       | `Promise<CurrentUserQuery>`           |
-| `animesOrderedById` | `(requester, variables: Omit<AnimesOrderedByIdQueryVariables, 'page' \| 'limit' \| 'order'>, settings?: PageSettings)`        | `AsyncIterable<AnimeCard[]>`          |
-| `mangasOrderedById` | `(requester, variables: Omit<MangasOrderedByIdQueryVariables, 'page' \| 'limit' \| 'order'>, settings?: PageSettings)`        | `AsyncIterable<MangaCard[]>`          |
-| `ownUserRates`      | `(requester, variables: Omit<OwnUserRatesQueryVariables, 'userId' \| 'order' \| 'page' \| 'limit'>, settings?: PageSettings)` | `AsyncIterable<UserRateItem[]>`       |
-| `animeByIds`        | `(requester, ids: readonly (string \| number)[], settings?: BatchSettings)`                                                   | `Promise<ByIdsResult<AnimeCard>>`     |
-| `mangaByIds`        | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<MangaCard>>`     |
-| `charactersByIds`   | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<CharacterItem>>` |
-| `peopleByIds`       | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<PersonItem>>`    |
-| `animeDetails`      | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<AnimeDetails>>`  |
-| `mangaDetails`      | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<MangaDetails>>`  |
+| Функция             | Сигнатура                                                                                                                     | Возвращает                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `genres`            | `(requester, variables: GenresQueryVariables, options?: RequestOptions)`                                                      | `Promise<GenresQuery>`                  |
+| `currentUser`       | `(requester, options?: RequestOptions)`                                                                                       | `Promise<CurrentUserQuery>`             |
+| `animesOrderedById` | `(requester, variables: Omit<AnimesOrderedByIdQueryVariables, 'page' \| 'limit' \| 'order'>, settings?: PageSettings)`        | `AsyncIterable<AnimeCard[]>`            |
+| `mangasOrderedById` | `(requester, variables: Omit<MangasOrderedByIdQueryVariables, 'page' \| 'limit' \| 'order'>, settings?: PageSettings)`        | `AsyncIterable<MangaCard[]>`            |
+| `ownUserRates`      | `(requester, variables: Omit<OwnUserRatesQueryVariables, 'userId' \| 'order' \| 'page' \| 'limit'>, settings?: PageSettings)` | `AsyncIterable<UserRateItem[]>`         |
+| `animeByIds`        | `(requester, ids: readonly (string \| number)[], settings?: BatchSettings)`                                                   | `Promise<ByIdsResult<AnimeCard>>`       |
+| `mangaByIds`        | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<MangaCard>>`       |
+| `charactersByIds`   | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<CharacterItem>>`   |
+| `peopleByIds`       | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<PersonItem>>`      |
+| `animeDetails`      | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<AnimeDetails>>`    |
+| `animeCharacters`   | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<AnimeCharacters>>` |
+| `mangaDetails`      | `(requester, ids, settings?)`                                                                                                 | `Promise<ByIdsResult<MangaDetails>>`    |
 
 Инварианты обёрток (U29, DOC-7):
 
@@ -78,12 +80,15 @@ import type { AnimeByIdsQuery, AnimeCard, UserRateItem } from 'shikimori-client/
   порядке зацикливается или теряет элементы;
 - `ownUserRates` не принимает `userId` — он отбрасывается и в runtime, а не только типами
   (сервер без `userId` берёт текущего пользователя); `targetType` и `status` пробрасываются;
-- `animeDetails`/`mangaDetails` режут по 10 id: «тяжёлая» проекция упирается в бюджет
-  результата сервера на больших чанках (§3.5);
+- `animeDetails`/`animeCharacters`/`mangaDetails` режут по 10 id: «тяжёлые» проекции и
+  список ролей персонажей упираются в бюджет результата сервера на больших чанках (§3.5);
+  при бюджетной ошибке `byIds` делит чанк пополам (`adaptive`). В `AnimeCharacters`
+  намеренно нет `description`/`descriptionHtml` (заметно утяжеляют ответ и выбивают бюджет
+  сервера) и `rolesRu` (сервер возвращает его без локализации);
 - `chunkSize`, `variables` и `format` наружу не отдаются: размер чанка детерминирован
-  документом (50 для карточек и списков, 10 для деталей), форма `ids` — типом переменной
-  (`peopleByIds` — список, остальные — строка через запятую), прочих переменных у батчевых
-  документов нет;
+  документом (50 для карточек и списков, 10 для деталей и ролей персонажей), форма `ids` —
+  типом переменной (`peopleByIds` — список, остальные — строка через запятую), прочих
+  переменных у батчевых документов нет;
 - `page` и `limit` пагинации управляются итерацией (`PageSettings.limit` по умолчанию
   берётся из документа — 50);
 - `genres` и `currentUser` принимают обычные `RequestOptions` и передают их как есть
@@ -138,16 +143,17 @@ id дедуплицируются, валидны только строки из
 
 ## Псевдонимы типов элементов
 
-| Псевдоним       | Определение                                  | Что это               |
-| --------------- | -------------------------------------------- | --------------------- |
-| `AnimeCard`     | `AnimeByIdsQuery['animes'][number]`          | карточка аниме        |
-| `MangaCard`     | `MangaByIdsQuery['mangas'][number]`          | карточка манги        |
-| `AnimeDetails`  | `AnimeDetailsQuery['animes'][number]`        | полная карточка аниме |
-| `MangaDetails`  | `MangaDetailsQuery['mangas'][number]`        | полная карточка манги |
-| `GenreItem`     | `GenresQuery['genres'][number]`              | жанр                  |
-| `CharacterItem` | `CharactersByIdsQuery['characters'][number]` | персонаж              |
-| `PersonItem`    | `PeopleByIdsQuery['people'][number]`         | человек               |
-| `UserRateItem`  | `OwnUserRatesQuery['userRates'][number]`     | оценка пользователя   |
+| Псевдоним         | Определение                                  | Что это                                |
+| ----------------- | -------------------------------------------- | -------------------------------------- |
+| `AnimeCard`       | `AnimeByIdsQuery['animes'][number]`          | карточка аниме                         |
+| `MangaCard`       | `MangaByIdsQuery['mangas'][number]`          | карточка манги                         |
+| `AnimeDetails`    | `AnimeDetailsQuery['animes'][number]`        | полная карточка аниме                  |
+| `AnimeCharacters` | `AnimeCharactersQuery['animes'][number]`     | аниме с ролями персонажей без описаний |
+| `MangaDetails`    | `MangaDetailsQuery['mangas'][number]`        | полная карточка манги                  |
+| `GenreItem`       | `GenresQuery['genres'][number]`              | жанр                                   |
+| `CharacterItem`   | `CharactersByIdsQuery['characters'][number]` | персонаж                               |
+| `PersonItem`      | `PeopleByIdsQuery['people'][number]`         | человек                                |
+| `UserRateItem`    | `OwnUserRatesQuery['userRates'][number]`     | оценка пользователя                    |
 
 ## Примеры
 
@@ -207,12 +213,15 @@ void animeDetails(client, ['5114'], { chunkSize: 5 });
 
 Серверный бюджет результата для самих встроенных «тяжёлых» документов (`AnimeDetails` /
 `MangaDetails`) живьём не проверялся: проба §3.5 выполнялась аналогичным по ширине
-документом (45 полей со списками × 10 — проходит). Формула бюджета неизвестна; при ошибке
-`ShikimoriGraphQLError` с `hint: 'result_budget_exceeded'` помогает адаптивное деление
-`byIds` — чанк делится пополам и половины выполняются как новые запросы (в обёртках
-включено по умолчанию, `adaptive: false` отключает). Ограничения сервера (глубина,
-`limit`, бюджет) — §3.5 SPEC; состав полей документов — документы в
-`src/operations/*.graphql` и снимок `schema/shikimori.schema.graphql`.
+документом (45 полей со списками × 10 — проходит). В `AnimeCharacters` поля
+`description`/`descriptionHtml` исключены по той же причине (примерно в 5 раз утяжеляют
+ответ и упираются в бюджет результата сервера), а `rolesRu` — потому что сервер возвращает
+его без локализации. Формула бюджета неизвестна; при ошибке `ShikimoriGraphQLError` с
+`hint: 'result_budget_exceeded'` помогает адаптивное деление `byIds` — чанк делится пополам
+и половины выполняются как новые запросы (в обёртках включено по умолчанию,
+`adaptive: false` отключает). Ограничения сервера (глубина, `limit`, бюджет) — §3.5 SPEC;
+состав полей документов — документы в `src/operations/*.graphql` и снимок
+`schema/shikimori.schema.graphql`.
 
 ## Границы
 
