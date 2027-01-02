@@ -1,6 +1,6 @@
 {
   "name": "shikimori-client",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "GraphQL-клиент для Shikimori: только чтение, ноль runtime-зависимостей, ESM, Node.js >= 24",
   "license": "MIT",
   "private": true,
