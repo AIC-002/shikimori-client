@@ -19,7 +19,8 @@
 `client.oauth` и события `auth_refresh_*` / `reauth_required` / `oauth_call` — стадия 4
 ([oauth.md](./oauth.md)); встроенные операции и обёртки —
 [operations.md](./operations.md); кодогенерация в проекте потребителя —
-[codegen.md](./codegen.md). Авторизация ниже — только через интерфейс `AuthProvider`.
+[codegen.md](./codegen.md); прогон снапшотов — свойство `client.snapshots`
+([snapshots.md](./snapshots.md)). Авторизация ниже — только через интерфейс `AuthProvider`.
 
 ## Создание клиента
 
@@ -102,6 +103,24 @@ client.baseUrl = 'ftp://mirror.example.com'; // ShikimoriArgumentError
 `rate_limited` (при 429) идут через приёмник клиента. OAuth-вызовы по `http:` вне loopback
 отклоняются всегда — даже когда сам клиент работает по `allowInsecureHttp`. Поток
 авторизации, `ShikimoriAuth` и безопасность — [oauth.md](./oauth.md).
+
+## client.snapshots
+
+`client.snapshots` — привязанная к клиенту подгруппа снапшотов (свойство только для
+чтения, создаётся в конструкторе): `anime(ids, options)` выгружает тайтлы в папку — по
+файлу `<id>.shiki` на тайтл и манифест с контрольными суммами; `archive(dir, options?)`
+упаковывает готовую папку в архив `.tar.gz` — без запросов к серверу, папка не меняется.
+Запросы прогона идут через самого клиента — тот же планировщик и лимиты, ретраи, события
+`request_*`; записи на диск в остальном клиенте нет. Поведение прогона, архив, форматы
+файлов и ошибки — [snapshots.md](./snapshots.md).
+
+```ts
+const result = await client.snapshots.anime([1, 5114], {
+  dir: 'snapshots/anime', // создаётся рекурсивно
+  projection: 'details',
+});
+result.counts; // { written: 2, unchanged: 0, failed: 0, missing: 0, skipped: 0 }
+```
 
 ## Документы
 
@@ -424,6 +443,9 @@ await client.close(closeOptions?: { abortInFlight?: boolean }): Promise<void>;
   ошибкой (через внутренний сигнал);
 - начатые HTTP-попытки не прерываются, кроме `abortInFlight: true` — тогда их причина тоже
   `ShikimoriClientClosedError`;
+- начатый прогон снапшотов отклоняется `ShikimoriClientClosedError` после текущего
+  запроса; перед отклонением манифест папки дозаписывается по факту
+  ([snapshots.md](./snapshots.md), «Как идёт прогон»);
 - возвращаемый promise завершается, когда все вызовы клиента закончились;
 - закрывается только собственный планировщик клиента; инжектированный не трогается;
 - `[Symbol.asyncDispose]()` вызывает `close()` — клиент пригоден для `await using`.

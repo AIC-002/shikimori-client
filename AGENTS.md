@@ -49,6 +49,8 @@ Shikimori на Node.js: только чтение, ноль runtime-зависи
   Единственное исключение — `--experimental-test-coverage` внутри `test:coverage`.
 - `dependencies` пусто: ноль runtime-зависимостей. Встроенные средства вместо пакетов:
   `fetch`, `AbortSignal`, `structuredClone`, `node:crypto`, `node:timers/promises`.
+- Запись на диск — только в `src/snapshots/**`: `node:fs` импортирует единственный модуль
+  `src/snapshots/fs.ts`; ядро клиента остаётся без побочных эффектов (D-0041).
 - Только именованные экспорты; `export default` запрещён.
 - Без `any` (правило активирует `recommendedTypeChecked`).
 - Встроенные документы `src/operations/*.graphql` — только query с ограничениями §5.11:
@@ -116,6 +118,9 @@ Shikimori на Node.js: только чтение, ноль runtime-зависи
 - Любой экземпляр `ShikimoriClient`/`ShikimoriOAuth` в тестах, пробах и скриптах — только
   с `baseUrl` дубля на loopback или со стабом `fetch`: без `baseUrl` оба по умолчанию идут
   на живой `shikimori.io` (такой живой запрос уже был).
+- `userAgent` в новых тестах, пробах и скриптах, создающих `ShikimoriClient`/`ShikimoriOAuth`,
+  и в ручных live-пробах (`SHIKIMORI_USER_AGENT`) — `AnimeMediacenter`; исключение — тесты,
+  проверяющие саму валидацию `userAgent`.
 - `.env` не читать.
 - `src/generated/**` правится только генератором (`pnpm codegen`); свежесть вывода проверяет
   `pnpm codegen:check` (входит в `check` и CI).
