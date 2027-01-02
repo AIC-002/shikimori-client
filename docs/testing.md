@@ -7,7 +7,8 @@
 `test/unit/codegen.test.ts` (P5), `test/unit/schema-scripts.test.ts`,
 `scripts/pack-smoke.mjs` (P1/P3), `test/unit/release-check.test.ts`,
 `test/unit/release-workflow.test.ts`, `test/unit/snapshots-run.test.ts`,
-`test/unit/snapshots-fs.test.ts` и `test/helpers/fetch-recorder.mjs`.
+`test/unit/snapshots-franchise.test.ts`, `test/unit/snapshots-fs.test.ts` и
+`test/helpers/fetch-recorder.mjs`.
 
 ## Слои
 
@@ -134,9 +135,10 @@ spawnSync(process.execPath, ['--import', recorderImport, 'scripts/check-schema.m
 
 ## Золотые фикстуры снапшотов
 
-Байтовый формат файлов снапшота (`<id>.shiki`) и манифеста (`manifest.json`) закреплён
-золотыми фикстурами `test/fixtures/snapshots/`: `test/unit/snapshots-format.test.ts`
-сравнивает вывод библиотеки с фикстурами побайтово и по захардкоженным sha256. Фикстуры
+Байтовый формат файлов снапшота (`<id>.shiki` — `1.shiki`, `5114.shiki`), манифеста
+(`manifest.json`) и файла франшизы (`franchise-frieren.shiki`) закреплён золотыми
+фикстурами `test/fixtures/snapshots/`: `test/unit/snapshots-format.test.ts` сравнивает
+вывод библиотеки с фикстурами побайтово и по захардкоженным sha256. Фикстуры
 сгенерированы интерпретатором Python — независимой от библиотеки реализацией формата,
 поэтому тест ловит расхождение библиотеки с зафиксированным форматом, а не саму себя.
 Руками фикстуры не правятся: перегенерация — командами из
@@ -165,15 +167,21 @@ spawnSync(process.execPath, ['--import', recorderImport, 'scripts/check-schema.m
 - `test/unit/snapshots-run.test.ts` — оркестратор прогона (`src/snapshots/run.ts`):
   фейковый `Requester`, `ManualTimers` и реальная ФС во временной папке; сбои порта ФС —
   инъекцией через `wrapFs`, без правки реальной ФС;
+- `test/unit/snapshots-franchise.test.ts` — оркестратор файла франшизы
+  (`src/snapshots/franchise.ts`): фейковый `Requester`, `ManualTimers` и реальная ФС во
+  временной папке; пагинация страницами по 50, потолок в 100 непустых страниц, валидация
+  слага `[a-z0-9_]{1,64}`, `censored`, идемпотентность, перезапись и отказы
+  `manifest_corrupt` / `manifest_unsupported`, пустой ответ (`missing`), отмена и
+  закрытие клиента между страницами, лимиты `format_limit`;
 - `test/unit/snapshots-fs.test.ts` — порт ФС (`src/snapshots/fs.ts`): атомарная запись,
   ретраи `rename`, коллизии временных имён, ownership временного файла (чужой файл на
   коллизийном пути не удаляется), проверки до чтения — не-обычный файл и потолок размера
   (`format_limit` с кодами первопричин `ERR_SNAPSHOT_NOT_REGULAR_FILE` /
   `ERR_SNAPSHOT_FILE_TOO_LARGE`) — на реальной ФС во временной папке и через шов
   `NodeFileOps`;
-- `test/contract/snapshots.test.ts` — сценарии подгруппы против дубля сервера; одни
-  `ManualTimers` у планировщика клиента и у фабрики снапшотов: и запросы, и запись файлов
-  едут по тикам.
+- `test/contract/snapshots.test.ts` — сценарии подгруппы (`anime()`, `franchise()`,
+  `archive()`) против дубля сервера; одни `ManualTimers` у планировщика клиента и у
+  фабрики снапшотов: и запросы, и запись файлов едут по тикам.
 
 Правила:
 
@@ -209,8 +217,9 @@ spawnSync(process.execPath, ['--import', recorderImport, 'scripts/check-schema.m
   стабильность выхода на одинаковых входах и при паузах генератора записей, пустой
   список записей;
 - `test/unit/snapshots-pack.test.ts` — упаковка папки на реальной ФС во временной:
-  порядок записей, фильтр чужих файлов и симлинков, пути по умолчанию, атомарная
-  замена, ошибки приёмника и чтения, отмена с удалением временного файла;
+  порядок записей (включая файлы франшиз после файлов тайтлов по возрастанию слага),
+  фильтр чужих файлов и симлинков, пути по умолчанию, атомарная замена, ошибки приёмника
+  и чтения, отмена с удалением временного файла;
 - `test/unit/snapshots-interop.test.ts` — живая проверка системным `tar`: архив
   упаковщика читается `tar -tzf` и `tar -xOzf`.
 
