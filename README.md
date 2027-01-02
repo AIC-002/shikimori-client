@@ -270,15 +270,14 @@ pnpm verify  # lint, format, typecheck, test, build, codegen:check, knip, pack:c
 ## Статус
 
 Пакет не публикуется в npm. Релизы выходят как GitHub Release с тарболлом, `SHA256SUMS`
-и attestation сборки; первый —
-[`v0.1.0`](https://github.com/AIC-002/shikimori-client/releases/tag/v0.1.0), установка —
-по URL из релиза (см. «Установка»). Чек-лист выпуска —
-[docs/release.md](./docs/release.md).
+и attestation сборки; история версий — в [CHANGELOG.md](./CHANGELOG.md), установка — по
+URL из [релиза](https://github.com/AIC-002/shikimori-client/releases) (см. «Установка»).
+Чек-лист выпуска — [docs/release.md](./docs/release.md).
 
 Работает: анонимный и авторизованный GraphQL-клиент, планировщик лимитов, встроенные
-операции, кодогенерация по снимку схемы. Снимок схемы еженедельно сверяется с живым API
-прямо в CI — при расхождении заводится issue. Каждая сборка проходит матрицу
-ubuntu/windows × Node 24/26. `CHANGELOG.md` появится с первым релизом.
+операции, кодогенерация по снимку схемы, экспорт снапшотов аниме на диск и в архив
+`.tar.gz`. Снимок схемы еженедельно сверяется с живым API прямо в CI — при расхождении
+заводится issue. Каждая сборка проходит матрицу ubuntu/windows × Node 24/26.
 
 ## Лицензия
 
