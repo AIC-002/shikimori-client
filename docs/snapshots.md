@@ -159,7 +159,7 @@ BagIt (RFC 8493): у каждого файла снапшота в записи 
   "format": "shikimori-anime-snapshot-manifest",
   "formatVersion": 1,
   "generatedAt": "2027-01-01T12:00:00.000Z",
-  "generator": "shikimori-client/0.2.0",
+  "generator": "shikimori-client/0.3.0",
   "projection": "details"
 }
 ```
