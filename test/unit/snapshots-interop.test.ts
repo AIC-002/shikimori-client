@@ -23,7 +23,7 @@ test('Snapshots interop: системный tar читает архив упак
     t.skip(`system tar is unavailable (${cause}); golden fixtures remain the format guarantee`);
     return;
   }
-  const tarVersion = probe.stdout.toString('utf8').split('\n', 1)[0] ?? '';
+  const tarVersion = probe.stdout.toString('utf8').split(/\r?\n/, 1)[0]?.trim() ?? '';
   t.diagnostic(`tar: ${tarVersion}`);
 
   const dir = makeTempDir();
@@ -51,8 +51,12 @@ test('Snapshots interop: системный tar читает архив упак
       encoding: 'utf8',
     });
     assert.equal(listed.status, 0, `tar -tzf failed: ${listed.stderr}`);
+    // bsdtar в Windows печатает построчно с CRLF, GNU tar — с LF
     assert.deepEqual(
-      listed.stdout.split('\n').filter((line) => line !== ''),
+      listed.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line !== ''),
       ['manifest.json', '7.shiki'],
       `${tarVersion}: unexpected entry list`,
     );
