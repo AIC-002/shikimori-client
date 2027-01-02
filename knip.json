@@ -5,6 +5,7 @@
     "src/public/oauth.ts",
     "src/public/operations.ts",
     "src/public/schema.ts",
+    "src/public/snapshots.ts",
     "test/**/*.test.ts",
     "test/types/*.types.ts"
   ],

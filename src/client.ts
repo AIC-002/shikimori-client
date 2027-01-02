@@ -23,6 +23,8 @@ import { createBoundOAuth } from './oauth/client.ts';
 import type { ShikimoriEvent, ShikimoriLogFields, ShikimoriLogger } from './observability.ts';
 import { noopLogger } from './observability.ts';
 import { ShikimoriScheduler } from './scheduler/scheduler.ts';
+import { createBoundSnapshots } from './snapshots/client.ts';
+import type { ShikimoriSnapshots } from './snapshots/types.ts';
 import type {
   BackoffOptions,
   ByIdsResult,
@@ -103,6 +105,8 @@ export class ShikimoriClient {
   readonly scheduler: ShikimoriScheduler;
   /** Привязан к клиенту: тот же baseUrl (включая сеттер), планировщик, fetch, UA. */
   readonly oauth: ShikimoriOAuth;
+  /** Привязан к клиенту: прогон снапшотов через запросы этого клиента. */
+  readonly snapshots: ShikimoriSnapshots;
   auth: AuthProvider | undefined;
 
   private readonly userAgentValue: string;
@@ -176,6 +180,13 @@ export class ShikimoriClient {
       onEvent: (event) => {
         this.emitEvent(event);
       },
+    });
+    // client.snapshots ходит запросами через сам клиент; файловая система —
+    // своя, у клиента побочных эффектов на диске нет
+    this.snapshots = createBoundSnapshots({
+      requester: this,
+      logger: this.loggerValue,
+      timers: defaultTimers,
     });
 
     if (this.userAgentValue.startsWith('Mozilla/')) {
@@ -262,7 +273,8 @@ export class ShikimoriClient {
    * Переводит клиент в состояние «закрыт»: новые вызовы отклоняются, ждущие и
    * находящиеся в паузе — тоже; начатые HTTP-попытки не прерываются, кроме
    * `abortInFlight: true`. Promise завершается, когда все полёты закончились.
-   * Закрывается только собственный планировщик.
+   * Закрывается только собственный планировщик. Начатый прогон снапшотов
+   * отклоняется ошибкой закрытия клиента после текущего запроса.
    */
   async close(closeOptions?: { abortInFlight?: boolean }): Promise<void> {
     const abortInFlight = closeOptions?.abortInFlight === true;

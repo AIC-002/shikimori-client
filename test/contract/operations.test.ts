@@ -8,81 +8,10 @@ import assert from 'node:assert/strict';
 import { StaticAuthProvider } from '../../src/auth/provider.ts';
 import { ShikimoriClient } from '../../src/client.ts';
 import { ShikimoriAuthError } from '../../src/errors.ts';
-import type { Timers } from '../../src/internal/timers.ts';
 import { animesOrderedById, animeDetails, currentUser } from '../../src/public/operations.ts';
 import { ShikimoriScheduler } from '../../src/scheduler/scheduler.ts';
+import { ManualTimers, settleByManualTicks } from '../helpers/manual-timers.ts';
 import { startMockServer } from './mock-server.ts';
-
-interface ManualHandle {
-  callback: () => void;
-  fireAt: number;
-  ref(): void;
-  unref(): void;
-}
-
-/** Ручные часы для шва Timers планировщика: tick() двигает интервалы детерминированно. */
-class ManualTimers implements Timers {
-  private handles: ManualHandle[] = [];
-  private nowMs = 0;
-
-  setTimeout(callback: () => void, ms: number): NodeJS.Timeout {
-    const handle: ManualHandle = {
-      callback,
-      fireAt: this.nowMs + ms,
-      ref() {},
-      unref() {},
-    };
-    this.handles.push(handle);
-    return handle as unknown as NodeJS.Timeout;
-  }
-
-  clearTimeout(handle: NodeJS.Timeout): void {
-    const index = this.handles.indexOf(handle as unknown as ManualHandle);
-    if (index !== -1) {
-      this.handles.splice(index, 1);
-    }
-  }
-
-  sleep(): Promise<void> {
-    return Promise.reject(new Error('ManualTimers.sleep is not used by the scheduler'));
-  }
-
-  now(): number {
-    return this.nowMs;
-  }
-
-  tick(ms: number): void {
-    this.nowMs += ms;
-    for (const handle of [...this.handles]) {
-      if (this.handles.includes(handle) && handle.fireAt <= this.nowMs) {
-        this.clearTimeout(handle as unknown as NodeJS.Timeout);
-        handle.callback();
-      }
-    }
-  }
-}
-
-// Прогон клиентских таймеров ручными часами: обмены по loopback идут в реальном
-// времени между тиками, ожидания — только по tick().
-async function settleByManualTicks<T>(timers: ManualTimers, pending: Promise<T>): Promise<T> {
-  let settled = false;
-  pending.then(
-    () => {
-      settled = true;
-    },
-    () => {
-      settled = true;
-    },
-  );
-  for (let attempt = 0; attempt < 10_000 && !settled; attempt += 1) {
-    timers.tick(1);
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
-  }
-  assert.ok(settled, 'operation did not settle under manual ticks');
-  return pending;
-}
 
 function clientOn(serverBaseUrl: string): { client: ShikimoriClient; timers: ManualTimers } {
   const timers = new ManualTimers();

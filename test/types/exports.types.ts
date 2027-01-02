@@ -7,6 +7,9 @@ import type {
   ShikimoriError,
   ShikimoriErrorCode,
   ShikimoriOAuthError,
+  ShikimoriSnapshotError,
+  SnapshotErrorKind,
+  SnapshotOperation,
 } from '../../src/index.ts';
 
 // Тождество типов, а не только присваиваемость: поля code/kind — ровно коды
@@ -16,4 +19,9 @@ type Equals<A, B> =
 
 const codeIsExact: Equals<ShikimoriError['code'], ShikimoriErrorCode> = true;
 const kindIsExact: Equals<ShikimoriOAuthError['kind'], OAuthErrorKind> = true;
-void [codeIsExact, kindIsExact];
+const snapshotKindIsExact: Equals<ShikimoriSnapshotError['kind'], SnapshotErrorKind> = true;
+const snapshotOperationIsExact: Equals<
+  ShikimoriSnapshotError['operation'],
+  SnapshotOperation | undefined
+> = true;
+void [codeIsExact, kindIsExact, snapshotKindIsExact, snapshotOperationIsExact];

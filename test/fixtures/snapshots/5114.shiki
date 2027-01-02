@@ -1,0 +1,161 @@
+{
+  "data": {
+    "airedOn": {
+      "date": "2009-04-05",
+      "day": 5,
+      "month": 4,
+      "year": 2009
+    },
+    "createdAt": "2009-04-05T00:00:00.000Z",
+    "description": "Альфонс и Эдвард Элрики нарушили запретное алхимическое правило и поплатились за это.\nВторая экранизация манги Хирому Аракавы.",
+    "descriptionSource": "manga",
+    "duration": 24,
+    "english": "Fullmetal Alchemist: Brotherhood",
+    "episodes": 64,
+    "episodesAired": 64,
+    "externalLinks": [
+      {
+        "id": "910",
+        "kind": "mal",
+        "url": "https://myanimelist.net/anime/5114"
+      }
+    ],
+    "fandubbers": [
+      "AniLibria.TV"
+    ],
+    "fansubbers": [],
+    "franchise": "fullmetal_alchemist",
+    "genres": [
+      {
+        "entryType": "Anime",
+        "id": "30",
+        "kind": "positive",
+        "name": "Adventure",
+        "russian": "Приключения"
+      },
+      {
+        "entryType": "Anime",
+        "id": "37",
+        "kind": "positive",
+        "name": "Supernatural",
+        "russian": "Сверхъестественное"
+      },
+      {
+        "entryType": "Anime",
+        "id": "8",
+        "kind": "neutral",
+        "name": "Drama",
+        "russian": "Драма"
+      }
+    ],
+    "id": "5114",
+    "isCensored": false,
+    "japanese": "鋼の錬金術師 FULLMETAL ALCHEMIST",
+    "kind": "tv",
+    "licenseNameRu": null,
+    "licensors": [
+      "AniLibria.TV"
+    ],
+    "malId": 5114,
+    "malScore": 9.13,
+    "name": "Fullmetal Alchemist: Brotherhood",
+    "nextEpisodeAt": null,
+    "opengraphImageUrl": "https://shikimori.io/system/og/anime/5114.jpg",
+    "origin": "manga",
+    "poster": {
+      "id": "5114-01",
+      "mainUrl": "https://img.shikiimg.com/animedbg8/anime/5114.jpg",
+      "miniUrl": "https://img.shikiimg.com/animedbg8/anime/5114_mini.jpg",
+      "originalUrl": "https://img.shikiimg.com/uploads/poster/animes/5114/40c4cba552dc60ebf02f8fc373b9a503.jpeg"
+    },
+    "rating": "pg_13",
+    "related": [
+      {
+        "anime": {
+          "id": "4300",
+          "kind": "tv",
+          "name": "Fullmetal Alchemist",
+          "russian": "Стальной алхимик"
+        },
+        "id": "4521",
+        "manga": null,
+        "relationKind": "prequel",
+        "relationText": "Приквел"
+      }
+    ],
+    "releasedOn": {
+      "date": "2010-07-04",
+      "day": 4,
+      "month": 7,
+      "year": 2010
+    },
+    "russian": "Стальной алхимик: Братство",
+    "score": 9.01,
+    "scoresStats": [
+      {
+        "count": 132918,
+        "score": 10
+      },
+      {
+        "count": 41287,
+        "score": 9.5
+      },
+      {
+        "count": 9321,
+        "score": 8
+      }
+    ],
+    "screenshots": [
+      {
+        "id": "5114-1",
+        "originalUrl": "https://img.shikiimg.com/screenshots/5114/1_original.jpg",
+        "x166Url": "https://img.shikiimg.com/screenshots/5114/1_x166.jpg",
+        "x332Url": "https://img.shikiimg.com/screenshots/5114/1_x332.jpg"
+      }
+    ],
+    "season": "spring_2009",
+    "status": "released",
+    "statusesStats": [
+      {
+        "count": 245118,
+        "status": "completed"
+      },
+      {
+        "count": 3900,
+        "status": "watching"
+      },
+      {
+        "count": 12045,
+        "status": "planned"
+      }
+    ],
+    "studios": [
+      {
+        "id": "4",
+        "imageUrl": "https://shikimori.io/system/studios/4.jpg",
+        "name": "Bones"
+      }
+    ],
+    "synonyms": [
+      "Hagane no Renkinjutsushi: Fullmetal Alchemist",
+      "Братство стальных алхимиков"
+    ],
+    "updatedAt": "2024-06-01T10:30:00.000Z",
+    "url": "https://shikimori.io/animes/z5114-fullmetal-alchemist-brotherhood",
+    "videos": [
+      {
+        "id": "101",
+        "imageUrl": "https://img.youtube.com/vi/2FebZm5UkRw/hqdefault.jpg",
+        "kind": "op",
+        "name": "Opening",
+        "playerUrl": "https://youtube.com/embed/2FebZm5UkRw",
+        "url": "https://youtube.com/watch?v=2FebZm5UkRw"
+      }
+    ]
+  },
+  "fetchedAt": "2027-01-01T12:00:00.000Z",
+  "format": "shikimori-anime-snapshot",
+  "formatVersion": 1,
+  "id": 5114,
+  "projection": "details"
+}

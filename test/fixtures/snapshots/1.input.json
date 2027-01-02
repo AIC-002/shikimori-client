@@ -1,0 +1,42 @@
+{
+  "fetchedAt": "2026-12-31T09:15:00.000Z",
+  "data": {
+    "description": "В 2071 году человечество расселилось по планетам Солнечной системы.\nОхотники за головами Спайк и Джет берутся за любую работу — кроме скучной.",
+    "poster": {
+      "id": "1-01",
+      "originalUrl": "https://img.shikiimg.com/uploads/poster/animes/1/2f3a4b5c6d7e8f90.jpeg",
+      "miniUrl": "https://img.shikiimg.com/animedbg8/anime/1_mini.jpg",
+      "mainUrl": "https://img.shikiimg.com/animedbg8/anime/1.jpg"
+    },
+    "russian": "Ковбой Бибоп",
+    "genres": [
+      { "id": "1", "name": "Action", "russian": "Экшен", "kind": "positive", "entryType": "Anime" },
+      { "id": "8", "name": "Drama", "russian": "Драма", "kind": "neutral", "entryType": "Anime" }
+    ],
+    "episodesAired": 26,
+    "isCensored": false,
+    "studios": [
+      { "id": "1", "name": "Sunrise", "imageUrl": "https://shikimori.io/system/studios/1.jpg" }
+    ],
+    "score": 8.93,
+    "kind": "tv",
+    "season": "spring_1998",
+    "licensors": ["AniLibria.TV"],
+    "licenseNameRu": null,
+    "episodes": 26,
+    "status": "released",
+    "id": "1",
+    "name": "Cowboy Bebop",
+    "duration": 24,
+    "fandubbers": [],
+    "airedOn": { "year": 1998, "month": 4, "day": 3, "date": "1998-04-03" },
+    "scoresStats": [
+      { "count": 154210, "score": 9 },
+      { "count": 48302, "score": 8.5 }
+    ]
+  },
+  "format": "shikimori-anime-snapshot",
+  "id": 1,
+  "projection": "details",
+  "formatVersion": 1
+}

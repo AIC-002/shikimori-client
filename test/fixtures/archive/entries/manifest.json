@@ -1,0 +1,24 @@
+{
+  "count": 2,
+  "entries": [
+    {
+      "bytes": 1812,
+      "fetchedAt": "2026-12-31T09:15:00.000Z",
+      "file": "1.shiki",
+      "id": 1,
+      "sha256": "696384aa9928ff671ab5f2199eae5976ea5d87b4f668cb732e182fb65a777c3c"
+    },
+    {
+      "bytes": 4285,
+      "fetchedAt": "2027-01-01T12:00:00.000Z",
+      "file": "5114.shiki",
+      "id": 5114,
+      "sha256": "cba6b30d1060b2708cf61ca4143085cc82b69896c2dde3b71ee030224b97b304"
+    }
+  ],
+  "format": "shikimori-anime-snapshot-manifest",
+  "formatVersion": 1,
+  "generatedAt": "2027-01-01T12:00:00.000Z",
+  "generator": "shikimori-client/0.1.0",
+  "projection": "details"
+}

@@ -6,3 +6,5 @@ src/generated
 schema
 SPEC.md
 DECISIONS.md
+test/fixtures/snapshots
+test/fixtures/archive
