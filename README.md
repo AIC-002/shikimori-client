@@ -24,6 +24,9 @@ Shikimori ограничивает частоту по IP — до 5 запро�
   ([docs/helpers.md](./docs/helpers.md));
 - 11 встроенных операций с типами и функциями-обёртками
   ([docs/operations.md](./docs/operations.md));
+- снапшоты: экспорт каталога аниме в папку — один файл на тайтл (`<id>.shiki`) и манифест
+  с контрольными суммами, идемпотентные повторные прогоны, архив папки в
+  детерминированный `.tar.gz` ([docs/snapshots.md](./docs/snapshots.md));
 - OAuth 2.0 с PKCE: обмен кода, обновление и отзыв токена
   ([docs/oauth.md](./docs/oauth.md));
 - снимок SDL и полные типы схемы публикуются с пакетом
@@ -182,6 +185,31 @@ for await (const page of animesOrderedById(client, { status: 'ongoing' })) {
 
 Список операций, их переменных и ограничений — [docs/operations.md](./docs/operations.md).
 
+## Снапшоты
+
+`client.snapshots.anime(ids, options)` выгружает тайтлы в выбранную папку: каждый — файл
+`<id>.shiki` с данными так, как их отдал API, плюс `manifest.json` с контрольными суммами,
+по которому папку можно проверить без библиотеки. Запросы идут через планировщик клиента —
+лимиты и пауза при 429 действуют; актуальные файлы при повторном прогоне не переписываются
+(сравнение по содержимому), обновляется только манифест.
+
+```ts
+const result = await client.snapshots.anime([1, 5114], {
+  dir: 'snapshots/anime', // создаётся рекурсивно
+  projection: 'details', // 'card' — лёгкие карточки, 'details' — полные
+});
+
+result.counts; // { written: 2, unchanged: 0, failed: 0, missing: 0, skipped: 0 }
+```
+
+В конце прогона папку можно сразу упаковать — опция `archive: true` (или путь строкой);
+`client.snapshots.archive(dir)` упаковывает готовую папку повторно, без запросов к
+серверу. Архив — детерминированный `.tar.gz`: на Windows 10 открывается встроенным `tar`
+или 7-Zip, на Windows 11, macOS и Linux — средствами системы.
+
+Форматы файлов, порядок прогона, архив, идемпотентность и обработка ошибок —
+[docs/snapshots.md](./docs/snapshots.md).
+
 ## Свои документы и типы
 
 В `request()`, `paginate()` и `byIds()` можно подать документ тремя способами:
@@ -208,6 +236,9 @@ for await (const page of animesOrderedById(client, { status: 'ongoing' })) {
   хранилища токенов;
 - [docs/operations.md](./docs/operations.md) — встроенные операции и обёртки;
 - [docs/helpers.md](./docs/helpers.md) — `paginate()`, `byIds()`, скаляры-списки;
+- [docs/snapshots.md](./docs/snapshots.md) — снапшоты аниме: прогон
+  `client.snapshots.anime()`, форматы файлов `<id>.shiki` и `manifest.json`,
+  идентификаторы, идемпотентность;
 - [docs/codegen.md](./docs/codegen.md) — кодогенерация в репозитории и в проекте
   потребителя;
 - [docs/schema.md](./docs/schema.md) — карта скаляров `SHIKIMORI_SCALARS` и типы схемы;

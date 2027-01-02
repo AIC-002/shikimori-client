@@ -42,7 +42,8 @@ Error
    ├─ ShikimoriInvalidResponseError
    ├─ ShikimoriAuthError
    ├─ ShikimoriGraphQLError
-   └─ ShikimoriOAuthError
+   ├─ ShikimoriOAuthError
+   └─ ShikimoriSnapshotError
 ```
 
 У `ShikimoriTransportError` нет собственного кода: код задают его подклассы. `cause` —
@@ -68,6 +69,7 @@ Error
 | `ShikimoriAuthError`            | `ShikimoriAuthError`            | `unauthorized`        | `false`     | `reauthRequired: boolean`                               | `Authorization required`          |
 | `ShikimoriGraphQLError`         | `ShikimoriGraphQLError`         | `graphql_error`       | `false`     | `phase`, `errors`, `data`, `hint`                       | `GraphQL operation failed`        |
 | `ShikimoriOAuthError`           | `ShikimoriOAuthError`           | `oauth_error`         | `false`     | `kind`, `temporary`, `oauthError?`, `errorDescription?` | `OAuth request failed`            |
+| `ShikimoriSnapshotError`        | `ShikimoriSnapshotError`        | `snapshot_error`      | по `kind`   | `kind`, `path?`, `operation?`                           | `Snapshot operation failed`       |
 
 `retryable` фиксирован классом (а не остатком бюджета повторов): `true` только у
 `network_error`, `timeout`, `rate_limited`, `server_error`. Решение о повторе принимает
@@ -92,21 +94,66 @@ rejected promise до любого I/O ([client.md](./client.md), «Опции �
 со значением вне того же набора — синхронный `ShikimoriArgumentError` в конструкторах
 `ShikimoriClient` и `ShikimoriOAuth` (проверяется усечённое значение).
 
+`retryable` у `ShikimoriSnapshotError` — единственное значение в таблице, зависящее от
+данных: `true` при `kind: 'io'`, у остальных родов `false`. Рода `kind`
+(`SnapshotErrorKind`) операций со снапшотами ([snapshots.md](./snapshots.md)):
+
+- `io` — ошибка файловой системы; в `operation` — файловая операция, на которой
+  сорвалось выполнение (`mkdir`, `readdir`, `read`, `write`, `rename`, `archive`), в
+  `path` — абсолютный путь;
+- `manifest_corrupt` — `manifest.json` битый или чужой;
+- `manifest_unsupported` — версия формата манифеста не поддерживается;
+- `projection_mismatch` — проекция прогона не совпадает с проекцией папки;
+- `archive_limit` — превышен лимит формата архива: имя записи длиннее 100 октетов или
+  размер записи сверх 8 ГиБ − 1;
+- `format_limit` — превышены ограничения формата файла ([snapshots.md](./snapshots.md),
+  «Лимиты формата»): при сериализации ответа сервера — глубина вложенности канонического
+  JSON сверх 64 уровней (`path` и `operation` не заданы — файловой операции ещё не было);
+  при чтении существующего файла — размер сверх 64 МиБ, в `operation` — `read`. В обоих
+  случаях `retryable: false`.
+
+Чтение файла снапшота или манифеста идёт с проверкой по дескриптору до чтения
+содержимого: каталог или другой не-обычный файл на пути даёт `io` / `read` с
+ошибкой-первопричиной с кодом `ERR_SNAPSHOT_NOT_REGULAR_FILE`, файл сверх потолка
+размера — `format_limit` / `read` с кодом `ERR_SNAPSHOT_FILE_TOO_LARGE`. Эти два кода
+библиотека кладёт в `cause` сама; остальные `cause` снапшотных ошибок — исходные ошибки
+Node и среды (`ENOENT`, `EEXIST`, `EPERM`, …). Код достаётся из цепочки
+`systemErrorCode`; чтение по символьной ссылке идёт по цели — отдельного рода для ссылок
+нет.
+
+При архивации папки (`client.snapshots.archive()` и опция `archive` прогона —
+[snapshots.md](./snapshots.md), «Архив») `io` приходит с `operation: 'archive'`
+(сбой создания, записи или закрытия временного файла архива), `'read'` (файл исчез
+между листингом и чтением) или `'rename'` (исчерпание повторов переименования);
+несуществующая папка — `'readdir'`. `retryable: true` — у всех `io`; `archive_limit`
+не ретраебелен.
+
+`path` и `operation` необязательны: `undefined`, когда файловой операции ещё не было
+или род сбоя не файловый.
+
 ### Коды
 
-`ShikimoriErrorCode` — 14 значений: `invalid_argument`, `dependency_missing`,
+`ShikimoriErrorCode` — 15 значений: `invalid_argument`, `dependency_missing`,
 `client_closed`, `network_error`, `timeout`, `rate_limited`, `server_error`, `http_error`,
 `forbidden`, `unexpected_redirect`, `invalid_response`, `unauthorized`, `graphql_error`,
-`oauth_error`. Каждой строке таблицы выше соответствует ровно один класс, набор кодов
-покрыт снапшот-тестом (`test/unit/errors.test.ts`).
+`oauth_error`, `snapshot_error`. Каждой строке таблицы выше соответствует ровно один
+класс, набор кодов покрыт снапшот-тестом (`test/unit/errors.test.ts`).
 
 `OAuthErrorKind` — 12 значений: `reauth_required`, `invalid_grant`, `invalid_client`,
 `rejected`, `access_denied`, `state_mismatch`, `rate_limited`, `server_error`,
 `network_error`, `timeout`, `invalid_response`, `unexpected_status`. Используется в поле
 `ShikimoriOAuthError.kind` и в событиях `auth_refresh_end` / `oauth_call`.
 
-`ShikimoriErrorCode` и `OAuthErrorKind` экспортируются из пакетного входа; тождество
-union-типов полям `code` и `kind` проверяет типовой тест `test/types/exports.types.ts`.
+`SnapshotErrorKind` — 6 значений: `io`, `manifest_unsupported`, `manifest_corrupt`,
+`projection_mismatch`, `archive_limit`, `format_limit`. Используется в поле
+`ShikimoriSnapshotError.kind`; `retryable` равен `true` только при `io`.
+
+`SnapshotOperation` — 6 значений: `mkdir`, `readdir`, `read`, `write`, `rename`,
+`archive`. Используется в поле `ShikimoriSnapshotError.operation`.
+
+`ShikimoriErrorCode`, `OAuthErrorKind`, `SnapshotErrorKind` и `SnapshotOperation`
+экспортируются из пакетного входа; тождество union-типов полям `code` и `kind` проверяет
+типовой тест `test/types/exports.types.ts`.
 
 ### Конструкторы
 
@@ -119,7 +166,9 @@ union-типов полям `code` и `kind` проверяет типовой �
   `'http_error' | 'forbidden' | 'unexpected_redirect'`; от него зависит `message`;
 - `new ShikimoriAuthError({ reauthRequired, ...context })`;
 - `new ShikimoriGraphQLError({ phase, errors, data, hint, ...context })`;
-- `new ShikimoriOAuthError({ kind, temporary, oauthError?, errorDescription?, ...context })`.
+- `new ShikimoriOAuthError({ kind, temporary, oauthError?, errorDescription?, ...context })`;
+- `new ShikimoriSnapshotError({ kind, path?, operation?, ...context })` — `kind` — род
+  сбоя; `path` и `operation` необязательны.
 
 У `ShikimoriArgumentError` обе части необязательны: контекст и второй аргумент — статический
 `message`-подсказка (см. примечание после таблицы выше).
@@ -348,14 +397,16 @@ if (err instanceof ShikimoriError) {
   `ShikimoriArgumentError`, `ShikimoriDependencyError`, `ShikimoriClientClosedError`,
   `ShikimoriNetworkError`, `ShikimoriTimeoutError`, `ShikimoriRateLimitError`,
   `ShikimoriServerError`, `ShikimoriHttpError`, `ShikimoriInvalidResponseError`,
-  `ShikimoriAuthError`, `ShikimoriGraphQLError`, `ShikimoriOAuthError`, функции
-  `systemErrorCode` и `defineDocument`, `StaticAuthProvider`, клиент `ShikimoriClient`,
-  логгер `noopLogger`, планировщик `ShikimoriScheduler`;
+  `ShikimoriAuthError`, `ShikimoriGraphQLError`, `ShikimoriOAuthError`,
+  `ShikimoriSnapshotError`, функции `systemErrorCode` и `defineDocument`,
+  `StaticAuthProvider`, клиент `ShikimoriClient`, логгер `noopLogger`, планировщик
+  `ShikimoriScheduler`;
 - типы: `AuthProvider`, `DocumentTypeDecoration`, `TypedDocument`, `TypedDocumentLike`,
   `TypedDocumentNodeLike`, `OAuthErrorKind`, `ShikimoriErrorCode`, `ShikimoriEvent`,
-  `ShikimoriLogFields`, `ShikimoriLogger`, `AuthRequirement`, `BackoffOptions`,
-  `ByIdsResult`, `ErrorPolicy`, `GraphQLErrorItem`, `Priority`, `RateLimitOptions`,
-  `RawResponse`, `RequestOptions`, `ShikimoriClientOptions`.
+  `ShikimoriLogFields`, `ShikimoriLogger`, `SnapshotErrorKind`, `SnapshotOperation`,
+  `AuthRequirement`, `BackoffOptions`, `ByIdsResult`, `ErrorPolicy`, `GraphQLErrorItem`,
+  `Priority`, `RateLimitOptions`, `RawResponse`, `RequestOptions`,
+  `ShikimoriClientOptions`.
 
 Не входит в публичный вход: `redactFields`, `redactHeaders`, `REDACTED`, контекстные
 интерфейсы ошибок, шов таймеров (`src/internal/`), нормализация документов
@@ -367,3 +418,7 @@ if (err instanceof ShikimoriError) {
 `SHIKIMORI_SCOPES` и их типы; из авторизационного мира основной вход экспортирует только
 `AuthProvider`, `StaticAuthProvider` и классы ошибок. Подробнее —
 [oauth.md](./oauth.md), «Импорт».
+
+Константы и типы снапшотов вынесены в подпут `shikimori-client/snapshots`
+([snapshots.md](./snapshots.md), «Импорт»); из снапшотного мира основной вход
+экспортирует только `ShikimoriSnapshotError`, `SnapshotErrorKind` и `SnapshotOperation`.

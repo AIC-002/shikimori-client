@@ -3,20 +3,21 @@
 Как устроены тесты репозитория: слои, правила времени (D-0025), работа с сетью, рекордер
 `fetch` и стражи сборки. Написан по коду `test/**`, правилам [AGENTS.md](../AGENTS.md)
 и D-0025 из [DECISIONS.md](../DECISIONS.md); поведение сверено с
-`test/contract/operations.test.ts`, `test/unit/codegen.test.ts` (P5),
-`test/unit/schema-scripts.test.ts`, `scripts/pack-smoke.mjs` (P1/P3),
-`test/unit/release-check.test.ts`, `test/unit/release-workflow.test.ts` и
-`test/helpers/fetch-recorder.mjs`.
+`test/contract/operations.test.ts`, `test/contract/snapshots.test.ts`,
+`test/unit/codegen.test.ts` (P5), `test/unit/schema-scripts.test.ts`,
+`scripts/pack-smoke.mjs` (P1/P3), `test/unit/release-check.test.ts`,
+`test/unit/release-workflow.test.ts`, `test/unit/snapshots-run.test.ts`,
+`test/unit/snapshots-fs.test.ts` и `test/helpers/fetch-recorder.mjs`.
 
 ## Слои
 
-| Слой     | Файлы                     | Что это                                                                 |
-| -------- | ------------------------- | ----------------------------------------------------------------------- |
-| unit     | `test/unit/*.test.ts`     | Чистые функции и стабы, без сети                                        |
-| contract | `test/contract/*.test.ts` | Сценарии против локального дубля сервера (`node:http`, только loopback) |
-| types    | `test/types/*.types.ts`   | Типовые тесты: проверяет `pnpm typecheck` (второй tsconfig-проект)      |
-| fixtures | `test/fixtures/`          | Тела ответов обеих реализаций сервера, враждебная схема SDL             |
-| helpers  | `test/helpers/`           | Не тесты: `wait.ts`, `fetch-recorder.mjs`                               |
+| Слой     | Файлы                     | Что это                                                                                 |
+| -------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| unit     | `test/unit/*.test.ts`     | Чистые функции и стабы, без сети                                                        |
+| contract | `test/contract/*.test.ts` | Сценарии против локального дубля сервера (`node:http`, только loopback)                 |
+| types    | `test/types/*.types.ts`   | Типовые тесты: проверяет `pnpm typecheck` (второй tsconfig-проект)                      |
+| fixtures | `test/fixtures/`          | Тела ответов обеих реализаций сервера, враждебная схема SDL, золотые фикстуры снапшотов |
+| helpers  | `test/helpers/`           | Не тесты: `wait.ts`, `manual-timers.ts`, `snapshots.ts`, `fetch-recorder.mjs`           |
 
 Раннер — встроенный `node --test`, ассерты — `node:assert/strict`; выполняются только
 `*.test.ts` (glob `test/**/*.test.ts`), поэтому вспомогательные файлы — контрактный дубль
@@ -79,8 +80,8 @@ const server = await startMockServer([{ status: 200, body: '{}', hold }]);
 Примечание: правило D-0025 введено по итогам аудита стадии 4. Часть старых контрактных
 тестов клиента (`test/contract/client.test.ts`, паузы планировщика и таймауты попыток)
 до сих пор совмещает `t.mock.timers` с loopback-обменами и проходит; новые контрактные
-тесты пишутся на шве `ManualTimers` (как `test/contract/operations.test.ts` и
-`test/contract/oauth.test.ts`).
+тесты пишутся на шве `ManualTimers` (как `test/contract/operations.test.ts`,
+`test/contract/oauth.test.ts` и `test/contract/snapshots.test.ts`).
 
 ## Дубль сервера
 
@@ -124,6 +125,99 @@ spawnSync(process.execPath, ['--import', recorderImport, 'scripts/check-schema.m
 враждебная фикстура `test/fixtures/hostile-schema.graphql` генерируется без утечки
 враждебных токенов в код (AST-проверка синтаксиса), а `@ts-ignore` в описании SDL валит
 генерацию с кодом 2 так, что ничего не записано.
+
+## Золотые фикстуры снапшотов
+
+Байтовый формат файлов снапшота (`<id>.shiki`) и манифеста (`manifest.json`) закреплён
+золотыми фикстурами `test/fixtures/snapshots/`: `test/unit/snapshots-format.test.ts`
+сравнивает вывод библиотеки с фикстурами побайтово и по захардкоженным sha256. Фикстуры
+сгенерированы интерпретатором Python — независимой от библиотеки реализацией формата,
+поэтому тест ловит расхождение библиотеки с зафиксированным форматом, а не саму себя.
+Руками фикстуры не правятся: перегенерация — командами из
+`test/fixtures/snapshots/README.md` (запись байтовая: UTF-8, LF, без BOM).
+
+## Снапшоты: швы и наборы
+
+Помощники (`test/helpers/`):
+
+- `manual-timers.ts` — `ManualTimers`, ручные часы шва `Timers`: интервалы и паузы
+  планировщика, паузы ретраев `rename` и значение `now()` (время `fetchedAt` прогона)
+  живут в одной очереди и двигаются только `tick()`. `sleep()` ставит паузу в ту же
+  очередь ручных таймеров — обмены по loopback и запись файлов идут в реальном времени
+  между тиками, ожиданий на реальных таймерах нет. `settleByManualTicks(timers, pending)`
+  крутит тики по 1 мс, пока промис не завершится; потолок цикла велик (1 000 000 итераций):
+  спин быстр, а файловый I/O на загруженной машине — нет.
+- `snapshots.ts` — `makeTempDir()` / `removeTempDir()` (временная папка, очистка в
+  `finally` теста), `wrapFs()` (обёртка порта `SnapshotFs`: записывает вызовы строками
+  `method path` и подмешивает сбои по методу и пути), `fakeRequester()` /
+  `respondWithItems()` / `animeCard()` (фейковый `Requester` с ответами по id и записью
+  запросов), `snapshotPaths()` (пути папки снапшотов и манифеста внутри временной).
+
+Наборы:
+
+- `test/unit/snapshots-run.test.ts` — оркестратор прогона (`src/snapshots/run.ts`):
+  фейковый `Requester`, `ManualTimers` и реальная ФС во временной папке; сбои порта ФС —
+  инъекцией через `wrapFs`, без правки реальной ФС;
+- `test/unit/snapshots-fs.test.ts` — порт ФС (`src/snapshots/fs.ts`): атомарная запись,
+  ретраи `rename`, коллизии временных имён, ownership временного файла (чужой файл на
+  коллизийном пути не удаляется), проверки до чтения — не-обычный файл и потолок размера
+  (`format_limit` с кодами первопричин `ERR_SNAPSHOT_NOT_REGULAR_FILE` /
+  `ERR_SNAPSHOT_FILE_TOO_LARGE`) — на реальной ФС во временной папке и через шов
+  `NodeFileOps`;
+- `test/contract/snapshots.test.ts` — сценарии подгруппы против дубля сервера; одни
+  `ManualTimers` у планировщика клиента и у фабрики снапшотов: и запросы, и запись файлов
+  едут по тикам.
+
+Правила:
+
+- новые тесты прогона — только через шов `ManualTimers`; реальная файловая система —
+  только во временной папке (`makeTempDir`), в самом репозитории ничего не пишется;
+- Windows-only кейсы (цель, открытая с `r+`, держит `rename` до финальной ошибки) — под
+  `skip: process.platform !== 'win32'`;
+- шов `NodeFileOps` у `createNodeFs(timers, ops)` — низкоуровневые `writeFile` / `open` /
+  `openForRead` / `rename` / `remove`: инъекция ошибок ОС (`EPERM` / `EBUSY` / `EACCES` /
+  `EEXIST`) кросс-платформенно, без подмены реальной ФС; `openForRead` отдаёт дескриптор
+  со `stat` / `readFile` / `close` — тесты проверок до чтения подставляют фальшивые
+  атрибуты (тип, размер) и проверяют, что `readFile` не вызывался.
+
+## Архив снапшотов: фикстуры, шов и interop
+
+Формат архива снапшотов (`.tar.gz`) закреплён золотыми фикстурами
+`test/fixtures/archive/`: `golden-gnu.tar` собран GNU tar из Git Bash, `golden-bsdtar.tar`
+— встроенным bsdtar Windows. Эталон внешний: тест ловит расхождение писателя библиотеки
+с утилитами, а не сам с собой. Фикстуры руками не правятся — команды генерации и sha256
+в `README.md` фикстур (файлы `.tar` хранятся в git как binary).
+
+Разбор tar и gzip в тестах — парсер `test/helpers/archive-reader.ts`, независимый от
+писателя: числовые поля заголовка терминируются NUL или пробелом (GNU — NUL, bsdtar —
+пробел), контрольная сумма пересчитывается, паддинг данных обязан быть нулевым, после
+двух нулевых блоков байтов быть не должно.
+
+Наборы:
+
+- `test/unit/snapshots-tar.test.ts` — каждое поле ustar-заголовка против таблицы
+  формата, паддинг и конец потока, лимиты полей, побайтовое равенство `tarChunks` с
+  `golden-gnu.tar` и разбор обоих golden парсером;
+- `test/unit/snapshots-gzip.test.ts` — байты рамки gzip и трейлер (CRC-32, ISIZE),
+  стабильность выхода на одинаковых входах и при паузах генератора записей, пустой
+  список записей;
+- `test/unit/snapshots-pack.test.ts` — упаковка папки на реальной ФС во временной:
+  порядок записей, фильтр чужих файлов и симлинков, пути по умолчанию, атомарная
+  замена, ошибки приёмника и чтения, отмена с удалением временного файла;
+- `test/unit/snapshots-interop.test.ts` — живая проверка системным `tar`: архив
+  упаковщика читается `tar -tzf` и `tar -xOzf`.
+
+Правила:
+
+- interop-тест пробует `tar --version` и пропускается (`skip`), если системного tar
+  нет, — гарант формата остаётся за golden-фикстурами; версию tar тест включает в
+  диагностику ассертов;
+- системный tar вызывается с `cwd` во временной папке и относительным именем архива:
+  GNU tar трактует путь с двоеточием диска (`F:\…`) как адрес удалённого хоста;
+- тест фильтра симлинков условный: на Windows без режима разработчика создание
+  файлового симлинка даёт `EPERM` — проверка выполняется, только если симлинк создался;
+- шов `format` у `packSnapshotDir` (внутренний): тесты подменяют `ArchiveFormat` и
+  проверяют порядок записей и ошибки упаковки без привязки к байтам TAR_GZ.
 
 ## Стражи по dist (P1/P3) в pack:smoke
 
