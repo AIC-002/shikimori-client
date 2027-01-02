@@ -4,8 +4,13 @@
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 
+// Потолок вращений общий для всех ожиданий: на зелёном пути цикл выходит по
+// факту, а медленный I/O раннера (антивирус, индексатор, нагрузка соседних
+// тест-файлов) между вращениями тянется на сотни тысяч из них.
+export const SPIN_LIMIT = 1_000_000;
+
 export async function waitFor(predicate: () => boolean, message: string): Promise<void> {
-  for (let attempt = 0; attempt < 10_000; attempt += 1) {
+  for (let attempt = 0; attempt < SPIN_LIMIT; attempt += 1) {
     if (predicate()) {
       return;
     }
@@ -35,7 +40,7 @@ export async function settleByTicks(t: TestContext, pending: Promise<unknown>): 
       settled = true;
     },
   );
-  for (let attempt = 0; attempt < 10_000 && !settled; attempt += 1) {
+  for (let attempt = 0; attempt < SPIN_LIMIT && !settled; attempt += 1) {
     t.mock.timers.tick(1);
     await new Promise((resolve) => {
       setImmediate(resolve);

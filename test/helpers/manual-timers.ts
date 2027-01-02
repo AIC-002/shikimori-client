@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 
 import type { Timers } from '../../src/internal/timers.ts';
+import { SPIN_LIMIT } from './wait.ts';
 
 interface ManualHandle {
   callback: () => void;
@@ -88,10 +89,19 @@ export class ManualTimers implements Timers {
   }
 }
 
-// Прогон клиентских таймеров ручными часами: обмены по loopback и запись файлов
-// идут в реальном времени между тиками, ожидания — только по tick(). Потолок
-// итераций велик: на зелёном пути цикл выходит по факту settle, а медленный
-// диск CI (антивирус, индексатор) может растянуть I/O на сотни тысяч тиков.
+// Обмены по loopback и запись файлов идут в реальном времени между тиками,
+// ожидания — только по tick().
+async function tickUntilFact(timers: ManualTimers, fact: () => boolean): Promise<boolean> {
+  for (let attempt = 0; attempt < SPIN_LIMIT && !fact(); attempt += 1) {
+    timers.tick(1);
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+  }
+  return fact();
+}
+
+// Прогон клиентских таймеров ручными часами до завершения промиса.
 export async function settleByManualTicks<T>(
   timers: ManualTimers,
   pending: Promise<T>,
@@ -105,12 +115,19 @@ export async function settleByManualTicks<T>(
       settled = true;
     },
   );
-  for (let attempt = 0; attempt < 1_000_000 && !settled; attempt += 1) {
-    timers.tick(1);
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
-  }
-  assert.ok(settled, 'operation did not settle under manual ticks');
+  assert.ok(
+    await tickUntilFact(timers, () => settled),
+    'operation did not settle under manual ticks',
+  );
   return pending;
+}
+
+// Прогон клиентских таймеров ручными часами до наступления факта: запрос дошёл
+// до дубля, файл записан.
+export async function tickUntil(
+  timers: ManualTimers,
+  fact: () => boolean,
+  message: string,
+): Promise<void> {
+  assert.ok(await tickUntilFact(timers, fact), message);
 }

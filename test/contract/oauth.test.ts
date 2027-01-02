@@ -418,8 +418,10 @@ test('C27: connection failure is a temporary network error, one attempt', async 
 });
 
 test('C27: per-call timeoutMs covers the single attempt', async () => {
-  // ответ удерживается до отказа по таймауту: короткий реальный таймаут,
-  // без mock.timers (глобальная подмена ломает таймеры undici-агента)
+  // ответ удерживается до отказа по таймауту: реальный таймаут, без mock.timers
+  // (глобальная подмена ломает таймеры undici-агента); окно обязано с запасом
+  // покрывать доставку запроса до дубля на нагруженном раннере, иначе проверка
+  // «ровно один запрос» превращается в гонку
   let releaseResponse!: () => void;
   const hold = new Promise<void>((resolve) => {
     releaseResponse = resolve;
@@ -442,7 +444,7 @@ test('C27: per-call timeoutMs covers the single attempt', async () => {
       () =>
         oauth.refreshToken(
           { clientId: CLIENT_ID, refreshToken: 'test-refresh-token' },
-          { timeoutMs: 30 },
+          { timeoutMs: 1_000 },
         ),
       ShikimoriOAuthError,
     );
