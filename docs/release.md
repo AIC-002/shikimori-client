@@ -5,8 +5,8 @@
 `scripts/release-check.mjs` (скрипт `release:check`), `package.json` (скрипты `changeset`,
 `release:version`, `release:status`) и `.changeset/config.json`.
 
-**Состояние:** воркфлоу опробован первым релизом (`v0.1.0`, 2027-01-01): сухой и
-настоящий прогоны зелёные, проверки после релиза пройдены.
+**Состояние:** воркфлоу опробован релизами `v0.1.0` (2027-01-01) и `v0.2.0`
+(2027-01-02): сухой и настоящий прогоны зелёные, проверки после релиза пройдены.
 
 ## Канал релиза
 
@@ -34,8 +34,8 @@ Release с тегом `v<версия>` и ассетами. Цена: паке�
 5. **Private vulnerability reporting включён** — канал приватных отчётов,
    [SECURITY.md](../SECURITY.md).
 
-Первый релиз `0.1.0` выпущен 2027-01-01 по этому чек-листу. Следующий релиз — PR версии
-(см. «Версионирование» и «Changesets»), затем два dispatch воркфлоу.
+Релизы `0.1.0` (2027-01-01) и `0.2.0` (2027-01-02) выпущены по этому чек-листу. Следующий
+релиз — PR версии (см. «Версионирование» и «Changesets»), затем два dispatch воркфлоу.
 
 ## Версионирование
 
@@ -135,6 +135,26 @@ environment `release`, на ubuntu-latest с Node 24.
 другого события оно ложно; вход объявлен в этом же файле с `default: true`. Сборка без
 `cache: pnpm` — релизная сборка не переиспользует кэши. Все `uses:` закреплены полным
 SHA — политика репозитория `sha_pinning_required` (D-0038).
+
+Одобрение environment `release` — кнопка **Review deployments** на странице запуска или
+запрос от имени проверяющего; запуск стоит в статусе `waiting`, пока одобрения нет:
+
+```sh
+gh api repos/AIC-002/shikimori-client/actions/runs/<id>/pending_deployments
+gh api -X POST repos/AIC-002/shikimori-client/actions/runs/<id>/pending_deployments \
+  -F "environment_ids[]=<id environment>" -f state=approved -f comment="<комментарий>"
+```
+
+Первый вызов показывает ожидающие environment (`environment.id`, `current_user_can_approve`,
+список проверяющих) — идентификатор для второго берётся из него.
+
+## Релиз 0.2.0 (выполнен 2027-01-02)
+
+Тот же порядок: PR функции (#13) → PR версии (#14) → `dry_run=true` → `dry_run=false`,
+каждый dispatch одобрен через API. Оба прогона зелёные с первого раза; проверки после
+релиза пройдены (два ассета, тег на коммите прогона, `sha256sum -c`,
+`gh attestation verify`, установка по URL). Попутно закрыты две гонки тестов под
+нагрузкой раннера — `SPIN_LIMIT` и `tickUntil`, см. [testing.md](./testing.md).
 
 ## Первый релиз: 0.0.1 → 0.1.0 (выполнен 2027-01-01)
 
